@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090B">
+  <meta name="description" content="CardSignal — real Pokémon card prices, clean charts and a back-tested 90-day forecast.">
+  <title>CardSignal — observed Pokémon card prices</title>
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/manrope-latin.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/inter-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="./fonts.css">
+  <link rel="stylesheet" href="./site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="nav-inner">
+      <a class="brand" href="#/home" aria-label="CardSignal home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3.2 14.1 9l5.9 2.1-5.9 2.1L12 19l-2.1-5.8L4 11.1 9.9 9z"/></svg>
+        </span>
+        <span class="brand-name">CardSignal</span>
+      </a>
+
+      <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <a href="#/home" data-nav="home">Discover</a>
+        <a href="#/buy" data-nav="buy">Buy</a>
+        <a href="#/forecast/rise" data-nav="forecast">Forecast</a>
+        <a href="#/grading" data-nav="grading">Grade</a>
+        <a href="#/collection" data-nav="collection">My cards</a>
+        <a href="#/opportunities" data-nav="opportunities">Catalogue</a>
+        <a href="#/about" data-nav="about">About</a>
+      </nav>
+
+      <div class="nav-tools">
+        <button class="icon-btn" data-open="search" aria-label="Search cards" title="Search (Ctrl K)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        </button>
+        <button class="icon-btn" data-open="watchlist" aria-label="Watchlist" title="Watchlist">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.2-4.4-7.2-9.4A4.1 4.1 0 0 1 12 7.5a4.1 4.1 0 0 1 7.2 3.1C19.2 15.6 12 20 12 20Z"/></svg>
+          <span class="dot-badge" id="watch-count" hidden>0</span>
+        </button>
+        <button class="icon-btn" data-open="alerts" aria-label="Alerts" title="Alerts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15.5V11a6 6 0 1 0-12 0v4.5L4.5 18h15z"/><path d="M10 21h4"/></svg>
+          <span class="dot-badge" id="alert-count" hidden>0</span>
+        </button>
+        <button class="pill-btn pill-btn--ai" data-open="ask">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3.2M12 17.8V21M3 12h3.2M17.8 12H21M6 6l2.3 2.3M15.7 15.7 18 18M18 6l-2.3 2.3M8.3 15.7 6 18"/></svg>
+          Ask AI
+        </button>
+        <button class="avatar" data-open="profile" aria-label="Profile">CS</button>
+        <button class="icon-btn nav-burger" data-open="menu" aria-label="Menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="boot" id="boot">
+      <div class="boot-ring"></div>
+      <p>Opening CardSignal…</p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#/home">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.2 14.1 9l5.9 2.1-5.9 2.1L12 19l-2.1-5.8L4 11.1 9.9 9z"/></svg></span>
+          <span class="brand-name">CardSignal</span>
+        </a>
+        <p>Real card prices, clear charts and a back-tested 90-day forecast.</p>
+        <p class="tiny">Cards from TCGdex. USD prices from TCGplayer (TCGCSV). EUR prices from Cardmarket. Missing data stays missing.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Explore</h4>
+        <a href="#/opportunities">Catalogue</a>
+        <a href="#/forecast/rise">90-day forecast</a>
+        <a href="#/buy">Buy list</a>
+        <a href="#/grading">Grade for profit</a>
+      </div>
+      <div class="footer-col">
+        <h4>Your desk</h4>
+        <a href="#/collection">My cards</a>
+        <a href="#" data-open="watchlist">Watchlist</a>
+        <a href="#" data-open="ask">Ask AI</a>
+      </div>
+      <div class="footer-col">
+        <h4>Data</h4>
+        <a href="#/about">About</a>
+        <a href="/api/v1/system/status">System status (JSON)</a>
+      </div>
+    </div>
+    <div class="wrap footer-base">
+              <span>© 2026 CardSignal · local, single user</span>
+      <span>Research only, not investment advice. Card prices are aggregates, not quotes.</span>
+    </div>
+  </footer>
+
+  <!-- search -->
+  <div class="modal" id="modal-search" hidden>
+    <div class="modal-scrim" data-close></div>
+    <div class="modal-card search-card" role="dialog" aria-modal="true" aria-label="Search cards">
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <input id="search-input" type="search" placeholder="Search a Pokémon, set or card number…" autocomplete="off" spellcheck="false">
+        <kbd>Esc</kbd>
+      </div>
+      <div class="search-body" id="search-results">
+        <p class="search-hint">Try “Umbreon”, “151”, “Charizard ex” or a set code like “sv03”.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ask ai -->
+  <div class="sheet" id="sheet-ask" hidden>
+    <div class="sheet-scrim" data-close></div>
+    <aside class="sheet-panel" role="dialog" aria-modal="true" aria-label="Ask CardSignal AI">
+      <header class="sheet-head">
+        <div>
+          <p class="eyebrow">Ask AI</p>
+          <h3>Ask about the cards.</h3>
+        </div>
+        <button class="icon-btn" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="sheet-body" id="ask-log">
+        <div class="msg msg--ai">
+          <p>Ask about a card, the top movers, the buy list, your cards, watchlist, alerts, backup or how to use the site.</p>
+          <p class="tiny" style="margin-top:10px">Answers use only stored site data. A missing answer says so.</p>
+        </div>
+        <div class="ask-chips" aria-label="Example questions">
+          <button class="chip" type="button" data-ask="What are the top movers?">Top movers</button>
+          <button class="chip" type="button" data-ask="Tell me about Umbreon">Umbreon</button>
+          <button class="chip" type="button" data-ask="What cards under $25 are on the buy list?">Buy list under $25</button>
+          <button class="chip" type="button" data-ask="How is my collection doing?">My cards</button>
+          <button class="chip" type="button" data-ask="What is on my watchlist?">Watchlist</button>
+          <button class="chip" type="button" data-ask="How do I back up my cards?">Backup steps</button>
+        </div>
+      </div>
+      <form class="sheet-foot" id="ask-form">
+        <input id="ask-input" placeholder="Ask about a card, a budget or the site…" autocomplete="off" maxlength="600">
+        <button class="btn btn--primary btn--sm" type="submit">Send</button>
+      </form>
+      <p class="sheet-note">Answers use stored site data only. Nothing you type is saved or sent off this computer.</p>
+    </aside>
+  </div>
+
+  <!-- watchlist -->
+  <div class="sheet" id="sheet-watchlist" hidden>
+    <div class="sheet-scrim" data-close></div>
+    <aside class="sheet-panel" role="dialog" aria-modal="true" aria-label="Watchlist">
+      <header class="sheet-head">
+        <div>
+          <p class="eyebrow">Saved</p>
+          <h3>Your watchlist</h3>
+        </div>
+        <button class="icon-btn" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="sheet-body" id="watch-body"></div>
+      <p class="sheet-note">Prices and forecasts are the newest stored data. Alerts show on this site only.</p>
+    </aside>
+  </div>
+
+  <!-- notifications -->
+  <div class="popover" id="pop-alerts" role="dialog" aria-label="Alerts" hidden>
+    <div class="pop-head">Alerts</div>
+    <div id="alert-body">
+      <ul class="pop-list">
+        <li><b>No alerts</b><span>Add a price level or a forecast change on a watched card.</span></li>
+      </ul>
+    </div>
+    <p class="pop-note" id="alert-note">Checked against the newest stored price and forecast.</p>
+  </div>
+
+  <!-- profile -->
+  <div class="popover popover--right" id="pop-profile" role="dialog" aria-label="Profile" hidden>
+    <div class="pop-head">Collector</div>
+    <ul class="pop-list">
+      <li><b>Local profile</b><span>No account, no sync. Everything stays on this machine.</span></li>
+      <li><b>Motion</b><span>Follows your system setting.</span></li>
+    </ul>
+  </div>
+
+  <!-- mobile menu -->
+  <div class="sheet sheet--left" id="sheet-menu" hidden>
+    <div class="sheet-scrim" data-close></div>
+    <aside class="sheet-panel sheet-panel--nav" role="dialog" aria-modal="true" aria-label="Menu">
+      <header class="sheet-head">
+        <a class="brand" href="#/home" data-close><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.2 14.1 9l5.9 2.1-5.9 2.1L12 19l-2.1-5.8L4 11.1 9.9 9z"/></svg></span><span class="brand-name">CardSignal</span></a>
+        <button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </header>
+      <nav class="menu-links" aria-label="Pages">
+        <a href="#/home" data-nav="home" data-close>Discover</a>
+        <a href="#/buy" data-nav="buy" data-close>Buy</a>
+        <a href="#/forecast/rise" data-nav="forecast" data-close>Forecast</a>
+        <a href="#/grading" data-nav="grading" data-close>Grade</a>
+        <a href="#/collection" data-nav="collection" data-close>My cards</a>
+        <a href="#/opportunities" data-nav="opportunities" data-close>Catalogue</a>
+        <a href="#/about" data-nav="about" data-close>About</a>
+      </nav>
+      <div class="menu-tools">
+        <h4>Your desk</h4>
+        <button data-open="search">Search cards</button>
+        <button data-open="watchlist"><span>Watchlist</span><span class="menu-count" id="menu-watch-count" hidden>0</span></button>
+        <button data-open="alerts"><span>Alerts</span><span class="menu-count" id="menu-alert-count" hidden>0</span></button>
+        <button data-open="ask">Ask AI</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

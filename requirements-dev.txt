@@ -1,0 +1,8 @@
+# Development-only dependencies. Runtime dependencies already installed in .venv:
+#   requests (HTTP), py7zr (TCGCSV 7z archives), pyarrow (parquet lake),
+#   fastapi + uvicorn (card API and page, scripts/serve_api.py).
+# Run the suite with:
+#   .venv/Scripts/python.exe -m pytest -q
+pytest>=8.0
+# Drives the FastAPI app in-process so the route tests go through real HTTP.
+httpx>=0.27

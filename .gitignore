@@ -1,0 +1,43 @@
+# Python virtual environments and caches
+.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local data: database, lake, raw downloads, cache, imports, reports, backups
+data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.parquet
+
+# Logs
+*.log
+logs/
+
+# Secrets and local config overrides
+.env
+.env.*
+!.env.example
+config/local.toml
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+
+# Local tool and editor state
+.freebuff/
+.cloud-attachments/
+.vscode/
+.idea/
+
+# Local UI captures of the live database
+screenshots/
+
+# Node and operating-system files
+node_modules/
+Thumbs.db
+desktop.ini
+.DS_Store

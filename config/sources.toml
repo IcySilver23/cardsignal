@@ -1,0 +1,136 @@
+# Data source registry.
+#
+# Every adapter that may run must declare an access basis and a permitted use.
+# The adapter registry in packages/adapters/base.py refuses to register a source
+# without both, so this file is the operational record of *why* we are allowed to
+# read each source. See docs/DATA_SOURCE_FEASIBILITY.md for the evidence.
+#
+# enabled = false means the adapter exists but the scheduler will not run it.
+
+[tcgcsv_live]
+name = "TCGCSV (TCGplayer mirror, live)"
+access_basis = "official_download"        # public mirror of TCGplayer's own API payloads
+permitted_use = "local_research"
+base_url = "https://tcgcsv.com"
+rate_limit_per_min = 60
+daily_cap = 500
+attribution_text = "Prices via TCGplayer, mirrored by TCGCSV"
+enabled = true
+schedule_utc = "20:40"                    # TCGCSV refreshes ~20:00 UTC
+independence_days = 0                     # live snapshot: run every day
+
+[tcgcsv_archive]
+name = "TCGCSV daily archive (backfill)"
+access_basis = "official_download"
+permitted_use = "local_research"
+base_url = "https://tcgcsv.com/archive/tcgplayer"
+rate_limit_per_min = 30
+daily_cap = 2000
+attribution_text = "Prices via TCGplayer, mirrored by TCGCSV"
+enabled = true
+earliest_date = "2024-02-08"
+# Backfill is driven by scripts/backfill_tcgcsv.py, not by the daily scheduler.
+
+[cardmarket_files]
+name = "Cardmarket official price guide"
+access_basis = "official_download"
+permitted_use = "local_research"
+base_url = "https://downloads.s3.cardmarket.com/productCatalog/priceGuide"
+rate_limit_per_min = 6
+daily_cap = 24
+attribution_text = "Prices via Cardmarket"
+enabled = true
+schedule_utc = "02:40"                    # file is rebuilt overnight (CET)
+independence_days = 0
+game_id = 6                               # Cardmarket game id for Pokémon
+
+[psa_pop]
+name = "PSA public API — population"
+access_basis = "official_api"
+permitted_use = "display_with_attribution"
+base_url = "https://api.psacard.com/publicapi"
+rate_limit_per_min = 20
+daily_cap = 1000
+attribution_text = "Population data via PSA"
+enabled = false                           # Phase 8; needs a bearer token
+requires_credential = "PSA_API_TOKEN"
+
+[tcgdex_meta]
+name = "TCGdex card metadata"
+access_basis = "official_api"
+permitted_use = "display_with_attribution"
+base_url = "https://api.tcgdex.net/v2"
+# 1 request/second is the rate this API actually sustains: measured 2026-12-07,
+# a 4 req/s burst failed ~37% of the time with 503s and 200-but-"no available
+# server" bodies. The catalogue crawl is one request per card either way.
+rate_limit_per_min = 60
+daily_cap = 30000                         # ~24k card payloads for a full import
+attribution_text = "Card metadata via TCGdex"
+enabled = true                            # Phase 2 (catalogue import)
+
+[youtube_api]
+name = "YouTube Data API v3"
+access_basis = "official_api"
+permitted_use = "display_with_attribution"
+base_url = "https://www.googleapis.com/youtube/v3"
+rate_limit_per_min = 30
+daily_cap = 100                           # search.list has its own 100/day bucket
+attribution_text = "Video data via YouTube Data API"
+enabled = false                           # Phase 5
+requires_credential = "YOUTUBE_API_KEY"
+
+[news_rss]
+name = "News RSS (Google News, PokéBeach)"
+access_basis = "public_rss"
+permitted_use = "display_with_attribution"
+base_url = "https://news.google.com"
+rate_limit_per_min = 12
+daily_cap = 500
+attribution_text = "Headlines via Google News / PokéBeach"
+enabled = false                           # Phase 6
+
+[ebay_csv]
+name = "eBay sold-listing CSV (user export)"
+access_basis = "user_export"
+permitted_use = "import_only"
+rate_limit_per_min = 0
+daily_cap = 0
+attribution_text = "Sold data imported from your own eBay export"
+enabled = false                           # Phase 3, user-driven
+
+# Graded values with no key and no quota. PriceCharting publishes a current value per
+# grade on a public card page (Ungraded, Grade 7-9.5, PSA 10). Those are its own
+# valuations, not sales, so they are stored as quotes and the ladder marks any row that
+# uses one. Read at a human pace, one page per card.
+[pricecharting_web]
+name = "PriceCharting — public card pages"
+access_basis = "public_web"
+permitted_use = "local_research"
+base_url = "https://www.pricecharting.com"
+rate_limit_per_min = 60
+attribution_text = "Grade values from PriceCharting"
+enabled = true
+
+# Graded sold prices. eBay is the only place a slab's price is published as an observed
+# sale, and its own sold-search API is closed to new applicants, so this reads the same
+# sales through CompsAPI's card layer, which names the grader and the grade on every row.
+# Terms allow storing the rows and showing them inside our own product; bulk
+# redistribution stays out. The free plan is 100 requests a month, 10 a minute.
+[compsapi]
+name = "CompsAPI — eBay sold comps, graded card layer"
+access_basis = "official_api"
+permitted_use = "display_with_attribution"
+base_url = "https://api.compsapi.com/v1"
+rate_limit_per_min = 10
+attribution_text = "Graded sold prices via eBay listings, read through CompsAPI"
+enabled = true
+requires_credential = "COMPSAPI_KEY"
+monthly_cap = 100                         # free plan; the key's own headers carry the real number
+
+[internal]
+name = "CardSignal internal derivation"
+access_basis = "manual"                   # our own computed data: nothing is fetched
+permitted_use = "local_research"
+rate_limit_per_min = 0
+daily_cap = 0
+enabled = false                           # not an adapter; a ledger id for derived jobs

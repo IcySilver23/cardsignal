@@ -1,0 +1,51 @@
+# Opportunity score weights — v1 hypothesis, exactly as specified in the brief.
+# These are a starting hypothesis to be revised only with backtest evidence
+# (docs/AI_MODEL_DESIGN.md). Weights must sum to 1.0; the scorer renormalises
+# across available components and records what was actually applied.
+#
+# risk, confidence and data_quality are NOT part of this score. They are separate
+# axes by design: an opportunity score of 90 with confidence 0.3 is "high score,
+# weak evidence" and must not be displayed as a buy.
+
+[scores.opportunity.weights]
+technical = 0.25
+supply_demand = 0.20
+social = 0.15
+fundamental = 0.15
+momentum = 0.10
+news_catalysts = 0.10
+historical_comparisons = 0.05
+
+[scores.guards]
+# technical and momentum read the same price path; cap their joint contribution
+# so double counting is visible rather than hidden.
+max_combined_correlated_weight = 0.30
+# with no component available the score is not reported at all
+min_components_available = 3
+# below this confidence the UI must demote the score visually
+confidence_display_threshold = 0.45
+
+[recommendation]
+# A recommendation payload is rejected by the validator unless all of these exist.
+required_fields = [
+  "why_identified",
+  "supporting_evidence",
+  "contradicting_evidence",
+  "failure_modes",
+  "holding_period_days",
+  "entry_range",
+  "scenarios",
+  "costs",
+]
+categories = [
+  "strong_research_candidate",
+  "potential_buy",
+  "early_opportunity",
+  "watchlist",
+  "hold_candidate",
+  "potential_sell",
+  "avoid",
+  "overvalued",
+  "potential_grading_opportunity",
+  "insufficient_data",
+]
