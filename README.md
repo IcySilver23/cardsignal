@@ -2,6 +2,12 @@
 
 CardSignal is a local Pokémon TCG research tool. It runs on your computer and keeps its data in a local database. It has no accounts, no cloud sync, and no telemetry.
 
+## Public demo
+
+Open the GitHub Pages demo: https://icysilver23.github.io/cardsignal/
+
+The demo is a static showcase with made-up sample cards, prices and charts. It does not connect to your local database, live price feeds, backups or Ask AI. No scraped market data is published there.
+
 ## What it does
 
 - Browse a Pokémon card catalogue and daily price history.
@@ -105,6 +111,7 @@ The Python test command needs `requirements-dev.txt`. The Bun test is optional.
 
 ## Project layout
 
+- `site/` — static GitHub Pages demo with sample data.
 - `services/api/` — FastAPI app and the local web page (`static/`).
 - `services/workers/` — data imports, price bars, forecasts, and scheduler.
 - `packages/` — shared database, config, adapters, indicators, and grading logic.
@@ -113,6 +120,7 @@ The Python test command needs `requirements-dev.txt`. The Bun test is optional.
 - `config/` — source registry and score weights.
 - `tests/` — Python and Bun tests.
 - `docs/` — design notes and progress log.
+- `.github/workflows/` — tests and GitHub Pages deployment.
 
 ## License
 

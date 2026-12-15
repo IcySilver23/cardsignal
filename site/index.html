@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090b">
+  <meta name="description" content="CardSignal public demo: a local-first Pokémon TCG research tool. This static showcase uses sample cards and sample prices only.">
+  <title>CardSignal — sample Pokémon card research demo</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2319191e'/%3E%3Cpath d='M16 6l2.6 7.4L26 16l-7.4 2.6L16 26l-2.6-7.4L6 16l7.4-2.6z' fill='%23a6b9ff'/%3E%3C/svg%3E">
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/manrope-latin.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/inter-latin.woff2" crossorigin>
+  <link rel="stylesheet" href="./fonts.css">
+  <link rel="stylesheet" href="./site.css">
+  <script src="./data.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header>
+    <div class="demo-bar" role="note">
+      <span class="demo-dot" aria-hidden="true"></span>
+      <span><strong>Public demo</strong> &middot; all cards, prices, charts and calculator starting values are sample data. Not real market values.</span>
+    </div>
+    <div class="nav-shell">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top" aria-label="CardSignal home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3.2 14.1 9l5.9 2.1-5.9 2.1L12 19l-2.1-5.8L4 11.1 9.9 9z"/></svg>
+          </span>
+          <span class="brand-name">CardSignal</span>
+        </a>
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="#catalogue">Catalogue</a>
+          <a href="#grading">Grade</a>
+          <a href="#desk">Your desk</a>
+          <a href="#about">About</a>
+          <a href="https://github.com/IcySilver23/cardsignal" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">&#8599;</span></a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow eyebrow--accent">Local-first Pok&eacute;mon TCG research</p>
+          <h1>Card research,<br><span>without the noise.</span></h1>
+          <p class="hero-lede">CardSignal keeps prices, clean charts, grading math, watchlists and a back-tested forecast in one quiet workspace on your computer.</p>
+          <p class="hero-note"><strong>This page is a static demo.</strong> It uses a small sample catalogue and does not connect to your database, live price feeds or Ask AI. The full app runs locally from the GitHub repository.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#catalogue">Browse sample catalogue</a>
+            <a class="btn btn-ghost" href="#about">See what the local app does</a>
+          </div>
+        </div>
+        <div class="hero-art" id="hero-art" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="section section-tight section-alt" aria-labelledby="local-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Inside the local app</p>
+            <h2 class="section-title" id="local-title">A research desk that stays on your machine.</h2>
+            <p class="section-sub">The real app runs at <code>127.0.0.1</code> on Windows. It has no accounts and no cloud sync. Missing data stays missing.</p>
+          </div>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-num">01</span>
+            <h3>Catalogue and price history</h3>
+            <p>Browse cards with source dates, currencies and charts. A value with no data says so instead of showing zero.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-num">02</span>
+            <h3>Grading maths</h3>
+            <p>Compare raw and graded values, fee tiers, postage and the break-even grade before you submit a card.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-num">03</span>
+            <h3>My cards, watchlist and alerts</h3>
+            <p>Track the cards you own and set price, move or forecast-change rules. Alerts show on the local site only; nothing is emailed.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-num">04</span>
+            <h3>Ask AI, locally</h3>
+            <p>Ask about a card, your collection, watchlist or site help. Answers use stored rows and refuse numbers that are not there. It needs Ollama on your computer.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="catalogue" aria-labelledby="catalogue-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Sample catalogue</p>
+            <h2 class="section-title" id="catalogue-title">Explore the demo cards.</h2>
+            <p class="section-sub">Twelve made-up cards with sample prices. Search, filter and open one to see the detail view.</p>
+          </div>
+          <p class="count" id="catalogue-count" aria-live="polite"></p>
+        </div>
+
+        <div class="catalogue-tools">
+          <label class="search-box">
+            <span class="sr-only">Search sample cards</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+            <input id="card-search" type="search" placeholder="Search a card, set, type or number&hellip;" autocomplete="off" spellcheck="false">
+          </label>
+          <div class="chips" role="group" aria-label="Filter sample cards">
+            <button class="chip filter-chip is-active" type="button" data-filter="all" aria-pressed="true">All</button>
+            <button class="chip filter-chip" type="button" data-filter="up" aria-pressed="false">Rising</button>
+            <button class="chip filter-chip" type="button" data-filter="down" aria-pressed="false">Falling</button>
+            <button class="chip filter-chip" type="button" data-filter="under25" aria-pressed="false">Under $25 (sample)</button>
+          </div>
+          <label class="sort-box">
+            <span>Sort</span>
+            <select id="sort-cards">
+              <option value="move-desc">90-day move</option>
+              <option value="price-desc">Price: high to low</option>
+              <option value="price-asc">Price: low to high</option>
+              <option value="name">Name A&ndash;Z</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="card-grid" id="catalogue-grid">
+          <noscript><p class="empty-state">This demo needs JavaScript to show the sample cards.</p></noscript>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="desk" aria-labelledby="desk-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Your desk &middot; saved in this browser</p>
+            <h2 class="section-title" id="desk-title">Watchlist and My cards.</h2>
+            <p class="section-sub">Press the heart or <strong>+ Own</strong> on any sample card. These lists use this browser&rsquo;s local storage only. Nothing is sent to a server.</p>
+          </div>
+        </div>
+        <div class="desk-grid">
+          <section class="panel" aria-labelledby="watch-title">
+            <div class="panel-head">
+              <h3 id="watch-title">Watchlist</h3>
+              <span class="count" id="watch-count">0 cards</span>
+            </div>
+            <div class="saved-list" id="watch-list"></div>
+          </section>
+          <section class="panel" aria-labelledby="owned-title">
+            <div class="panel-head">
+              <h3 id="owned-title">My cards</h3>
+              <span class="count" id="owned-count">0 cards</span>
+            </div>
+            <div class="saved-list" id="owned-list"></div>
+            <p class="panel-note" id="owned-total">Cards you mark as owned appear here.</p>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="grading" aria-labelledby="grading-title">
+      <div class="wrap grading-grid">
+        <div>
+          <p class="eyebrow">Sample grading calculator</p>
+          <h2 class="section-title" id="grading-title">Does grading pay?</h2>
+          <p class="section-sub">Change any number below. This shows a simple fee model: graded sale minus marketplace fees, grading fee, postage, supplies and the raw card value.</p>
+          <ul class="about-list">
+            <li>Starting values are examples, not current grading fees.</li>
+            <li>No live fees, taxes, insurance or upcharge risk are included.</li>
+            <li>The real app stores fee sources and dates, and names any missing input.</li>
+          </ul>
+        </div>
+        <form class="panel calc" id="calc-form" novalidate>
+          <div class="calc-inputs">
+            <label class="field">
+              <span>Raw card value ($)</span>
+              <input id="calc-raw" type="number" min="0" step="0.01" inputmode="decimal" value="45.00">
+            </label>
+            <label class="field">
+              <span>Graded sale value ($)</span>
+              <input id="calc-graded" type="number" min="0" step="0.01" inputmode="decimal" value="220.00">
+            </label>
+            <label class="field">
+              <span>Grading fee ($)</span>
+              <input id="calc-fee" type="number" min="0" step="0.01" inputmode="decimal" value="25.00">
+            </label>
+            <label class="field">
+              <span>Postage to grader ($)</span>
+              <input id="calc-ship-out" type="number" min="0" step="0.01" inputmode="decimal" value="10.00">
+            </label>
+            <label class="field">
+              <span>Return postage ($)</span>
+              <input id="calc-ship-back" type="number" min="0" step="0.01" inputmode="decimal" value="20.00">
+            </label>
+            <label class="field">
+              <span>Supplies ($)</span>
+              <input id="calc-supplies" type="number" min="0" step="0.01" inputmode="decimal" value="1.50">
+            </label>
+            <label class="field">
+              <span>Marketplace fee (%)</span>
+              <input id="calc-market-pct" type="number" min="0" max="99.99" step="0.01" inputmode="decimal" value="13.25">
+            </label>
+            <label class="field">
+              <span>Fixed fee ($)</span>
+              <input id="calc-market-fixed" type="number" min="0" step="0.01" inputmode="decimal" value="0.30">
+            </label>
+          </div>
+          <div class="calc-actions">
+            <span class="tiny">All fields are editable sample inputs.</span>
+            <button class="row-btn" type="reset">Reset example</button>
+          </div>
+          <div class="calc-results" aria-live="polite">
+            <div class="calc-row"><span>Graded sale</span><strong id="calc-sale">&mdash;</strong></div>
+            <div class="calc-row"><span>Marketplace fees</span><strong id="calc-fees">&mdash;</strong></div>
+            <div class="calc-row"><span>Net after fees</span><strong id="calc-net">&mdash;</strong></div>
+            <div class="calc-row"><span>All-in cost</span><strong id="calc-cost">&mdash;</strong></div>
+            <div class="calc-row calc-total"><span>Profit / loss</span><strong id="calc-profit">&mdash;</strong></div>
+            <div class="calc-row"><span>Return on cost</span><strong id="calc-roi">&mdash;</strong></div>
+            <div class="calc-row"><span>Break-even graded sale</span><strong id="calc-breakeven">&mdash;</strong></div>
+            <p class="calc-verdict" id="calc-verdict"></p>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="about" aria-labelledby="about-title">
+      <div class="wrap about-grid">
+        <div>
+          <p class="eyebrow">About this site</p>
+          <h2 class="section-title" id="about-title">A real local app behind a sample showcase.</h2>
+          <p class="section-sub">CardSignal is a local-first Pok&eacute;mon TCG research tool. The full app runs on Windows, keeps its data in a local SQLite database, and reads prices from sources that allow local research use.</p>
+          <ul class="about-list">
+            <li><strong>No data was published here.</strong> Real prices and scraped rows stay on the owner&rsquo;s computer.</li>
+            <li><strong>This demo is static.</strong> The catalogue, card detail, watchlist, My cards and calculator all run in your browser with sample data.</li>
+            <li><strong>Some features need the local app:</strong> live price feeds, data imports, backups, alerts across days, and Ask AI through Ollama.</li>
+          </ul>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/IcySilver23/cardsignal#setup" target="_blank" rel="noopener noreferrer">Read setup steps on GitHub <span aria-hidden="true">&#8599;</span></a>
+            <a class="btn btn-ghost" href="https://github.com/IcySilver23/cardsignal" target="_blank" rel="noopener noreferrer">View source</a>
+          </div>
+        </div>
+        <aside class="panel demo-panel">
+          <p class="eyebrow">Demo boundary</p>
+          <h3>What is sample here</h3>
+          <ul class="about-list">
+            <li>All 12 cards, their sets and card numbers</li>
+            <li>Every price, change and chart point</li>
+            <li>The calculator&rsquo;s starting fee and postage values</li>
+          </ul>
+          <h3>What is not included</h3>
+          <ul class="about-list">
+            <li>Live or stored market prices</li>
+            <li>Your collection, watchlist or backups</li>
+            <li>Ask AI, imports or alerts running in the background</li>
+          </ul>
+          <p class="tiny">Pok&eacute;mon is a trademark of its respective owners. This project is not affiliated with or endorsed by them. Code is MIT licensed; card data, prices, images and trademarks are not covered by that license.</p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <a class="brand" href="#top" aria-label="CardSignal home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3.2 14.1 9l5.9 2.1-5.9 2.1L12 19l-2.1-5.8L4 11.1 9.9 9z"/></svg>
+          </span>
+          <span class="brand-name">CardSignal</span>
+        </a>
+        <p class="tiny">Public demo &middot; sample data only &middot; research only, not financial advice.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#catalogue">Catalogue</a>
+        <a href="#grading">Grade</a>
+        <a href="#desk">Your desk</a>
+        <a href="https://github.com/IcySilver23/cardsignal" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <dialog class="card-dialog" id="card-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-top">
+      <span class="pill">Sample card</span>
+      <button type="button" class="close-btn" data-close-dialog aria-label="Close card details">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body" id="dialog-body"></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
