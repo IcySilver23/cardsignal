@@ -521,9 +521,30 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--upload-workers", type=int, default=4)
     parser.add_argument("--keep-releases", type=int, default=2)
     parser.add_argument("--wait-seconds", type=int, default=1200)
+    parser.add_argument("--check-auth", action="store_true", help="check saved GitHub credentials and exit")
     args = parser.parse_args(argv)
 
     configure_logging()
+    if args.check_auth:
+        try:
+            import requests
+
+            token = github_token()
+            response = requests.get(
+                f"{API}/repos/{REPO}",
+                headers=headers(token),
+                timeout=60,
+            )
+            if response.status_code != 200:
+                raise RuntimeError(f"GitHub auth check returned HTTP {response.status_code}")
+            permissions = response.json().get("permissions") or {}
+            if not permissions.get("push"):
+                raise RuntimeError("GitHub credential has no push permission for this repo")
+            log.info("GitHub auth OK for %s (push permission present)", REPO)
+            return 0
+        except Exception as exc:  # noqa: BLE001
+            log.error("GitHub auth check failed: %s", exc)
+            return 1
     if not acquire_lock():
         log.info("another publish is already running; exiting")
         return 0
