@@ -6,9 +6,11 @@ CardSignal is a local Pokémon TCG research tool. It runs on your computer and k
 
 Open the GitHub Pages site: https://icysilver23.github.io/cardsignal/
 
-The public site is the CardSignal interface reading a real snapshot of the local database, stored as JSON under `site/data/` in this repository. It includes the full 32,243-card catalogue, observed prices and signals, chart history, grading ladders, grade value rankings, the buy list and the 90-day forecast. Ask AI is not on the public site.
+The public site is the CardSignal interface reading a real snapshot of the local database. It includes the full 32,243-card catalogue, observed prices and signals, chart history, grading ladders, grade value rankings, the buy list and the 90-day forecast. Ask AI is not on the public site.
 
 My cards, watchlist, alert rules and postage stay in the browser's `localStorage`. My cards can download and restore a JSON backup file. No account or server is needed.
+
+Snapshot data is not committed to Git history. It is uploaded as assets on dated `site-data-*` GitHub Releases. The `Deploy GitHub Pages` workflow downloads the newest data release into `site/data/` during deployment, so daily updates add no commits and do not grow the repository. Only the newest two data releases are kept.
 
 The snapshot is rebuilt from the local database with:
 
@@ -16,7 +18,23 @@ The snapshot is rebuilt from the local database with:
 .venv/Scripts/python.exe scripts/build_site_data.py
 ```
 
-That command reads `data/db/cardsignal.db` in read-only mode and writes `site/data/`. The live site updates after the files are committed and pushed to `main`.
+That command reads `data/db/cardsignal.db` in read-only mode and writes `site/data/` (ignored by Git). To build and publish it to GitHub by hand:
+
+```bash
+.venv/Scripts/python.exe scripts/publish_daily_site.py --force
+```
+
+### Daily automatic update
+
+`scripts/publish_daily_site.py` runs from Windows Task Scheduler every 30 minutes (task `CardSignal-PublishSite`, registered by `scripts/register_tasks.ps1`). It waits until the daily scheduler jobs in `ingestion_run` have finished successfully (Cardmarket, TCGCSV live prices, product mapping, bars, signals, forecast and buy back-test), rebuilds `site/data/`, uploads a `site-data-*` release, triggers the Pages deploy, and prunes old data releases. It publishes once per UTC day and catches up after the PC was off.
+
+To register or refresh both Windows tasks:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/register_tasks.ps1
+```
+
+Publishing needs network access and the GitHub credential saved for this PC (the same one `git push` uses), or a `GITHUB_TOKEN` environment variable. The publisher logs to `data/logs/site_publish.log`.
 
 ## What it does
 
@@ -121,7 +139,7 @@ The Python test command needs `requirements-dev.txt`. The Bun test is optional.
 
 ## Project layout
 
-- `site/` — static GitHub Pages site (real app UI + JSON data snapshot).
+- `site/` — static GitHub Pages site (real app UI; `site/data/` is built locally or downloaded from the latest GitHub Release during deployment).
 - `services/api/` — FastAPI app and the local web page (`static/`).
 - `services/workers/` — data imports, price bars, forecasts, and scheduler.
 - `packages/` — shared database, config, adapters, indicators, and grading logic.

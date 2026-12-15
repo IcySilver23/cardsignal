@@ -65,4 +65,40 @@ $task.Actions | ForEach-Object { Write-Host ("  {0} {1}" -f $_.Execute, $_.Argum
 Write-Host "  working dir : $($task.Actions[0].WorkingDirectory)"
 Write-Host "  state       : $($task.State)"
 Write-Host "  next run    : $($info.NextRunTime)"
-Write-Host "`nDone. Trigger now with: Start-ScheduledTask -TaskName $taskName"
+
+# Daily public-site snapshot publisher. It checks the scheduler ledger, builds
+# site/data after the daily jobs finish, uploads the snapshot to a dated GitHub
+# Release, and triggers the Pages workflow. Runs every 30 minutes so a late
+# scheduler finish or a missed evening is caught safely; it exits quickly when
+# the daily jobs are not done or today's snapshot is already published.
+$publishName = "CardSignal-PublishSite"
+$existingPublish = Get-ScheduledTask -TaskName $publishName -ErrorAction SilentlyContinue
+if ($existingPublish) {
+    Write-Host "`nReplacing existing task '$publishName'"
+    Unregister-ScheduledTask -TaskName $publishName -Confirm:$false
+}
+
+$publishAction = New-ScheduledTaskAction -Execute $python `
+    -Argument "scripts/publish_daily_site.py" `
+    -WorkingDirectory $root
+$publishTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) `
+    -RepetitionInterval (New-TimeSpan -Minutes 30) `
+    -RepetitionDuration (New-TimeSpan -Days 3650)
+$publishSettings = New-ScheduledTaskSettingsSet `
+    -StartWhenAvailable `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries `
+    -MultipleInstances IgnoreNew `
+    -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+
+Register-ScheduledTask -TaskName $publishName -Action $publishAction -Trigger $publishTrigger `
+    -Settings $publishSettings -Description "CardSignal daily site snapshot build, GitHub Release upload and Pages deploy" -Force | Out-Null
+
+$publishTask = Get-ScheduledTask -TaskName $publishName
+$publishInfo = Get-ScheduledTaskInfo -TaskName $publishName
+Write-Host "`nPublish task '$publishName':"
+$publishTask.Actions | ForEach-Object { Write-Host ("  {0} {1}" -f $_.Execute, $_.Arguments) }
+Write-Host "  working dir : $($publishTask.Actions[0].WorkingDirectory)"
+Write-Host "  state       : $($publishTask.State)"
+Write-Host "  next run    : $($publishInfo.NextRunTime)"
+Write-Host "`nDone. Trigger now with: Start-ScheduledTask -TaskName $taskName or Start-ScheduledTask -TaskName $publishName"

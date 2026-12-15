@@ -4,9 +4,11 @@
 *.py[cod]
 .pytest_cache/
 
-# Local data: database, lake, raw downloads, cache, imports, reports, backups
-# Root data/ only; site/data/ is the public site's JSON snapshot.
+# Local data: root database/lake and the generated public site snapshot.
+# The public snapshot is published as GitHub Release assets and deployed by
+# Actions, not committed to Git history.
 /data/
+site/data/
 *.db
 *.db-*
 *.sqlite
