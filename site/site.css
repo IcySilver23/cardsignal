@@ -906,7 +906,11 @@ img.is-broken { opacity: 0; }
 .risk-list span { font-size: 13px; line-height: 1.6; color: #b9bac4; }
 .risk-foot { margin-top: 20px; font-size: 12px; line-height: 1.6; color: var(--muted-2); }
 
-.detail-grid.detail-grid--chart { grid-template-columns: 1.55fr 1fr; align-items: start; }
+.detail-grid.detail-grid--chart { grid-template-columns: 1fr; align-items: start; }
+.grade-block { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.grade-block__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.grade-block__title { font-family: var(--display); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.grade-block .grade-costs { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); }
 .chart-axis { position: absolute; inset: 0; pointer-events: none; }
 .chart-axis span {
   position: absolute; right: 0; transform: translateY(-50%);
@@ -1380,6 +1384,8 @@ a.stat-card:hover { border-color: rgba(245, 245, 247, 0.24); transform: translat
 }
 .note-fold[open] > summary::after { content: "−"; }
 .note-fold__body { padding: 0 15px 15px; display: flex; flex-direction: column; gap: 10px; }
+.note-fold__body > p.tiny { margin: 0; }
+.note-fold__body { gap: 12px; }
 .note-fold .tiny { line-height: 1.55; }
 
 .chance-cell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }

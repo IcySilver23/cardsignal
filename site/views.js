@@ -154,7 +154,6 @@ export function home(data) {
   const picks = (moverRows.length ? moverRows : ranked).slice(0, 3);
   const feature = picks[0] || cards[0];
   const fm = S.metrics(feature);
-  const gems = priced.filter((card) => Number(card.observed_price) < 30).slice(0, 8);
   // Counted over the whole catalogue by the API, not over the 139-card selection the
   // hero uses: a tile that says "55" must open a page that says 55.
   const bandFilters = [10, 25, 50, 100, 9999];
@@ -267,25 +266,6 @@ export function home(data) {
         </div>
       </div>
       ${movers?.rule?.text ? `<p class="demo-note" style="margin-top:14px">${esc(movers.rule.text)}</p>` : ""}
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="wrap">
-      ${head(
-        "Under $30",
-        "Real cards under $30.",
-        "Priced under $30 in this selection.",
-        `<div class="section-actions">
-          <button class="rail-btn" data-rail="gems" data-dir="-1" aria-label="Scroll left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <button class="rail-btn" data-rail="gems" data-dir="1" aria-label="Scroll right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-        </div>`
-      )}
-      <div class="rail">
-        <div class="rail-track" data-rail-track="gems">
-          ${(gems.length ? gems : priced.slice(0, 8)).map((card) => cardTile(card)).join("")}
-        </div>
-      </div>
     </div>
   </section>
 
@@ -661,7 +641,7 @@ export function collectionPage(data, chance = null) {
     <div class="wrap page-head">
       <p class="eyebrow">My cards</p>
       <h1 class="page-title">My cards.</h1>
-      <p class="page-sub">Cards you own, with a grading plan for each. Press <b>I own this</b> on any card page to add one.</p>
+      <p class="page-sub">Cards you own, with a grading plan for each. Press <b>Add cards</b> to search and add one.</p>
       <div class="page-meta">
         <span class="chip">${num(data?.total ?? rows.length)} card${(data?.total ?? rows.length) === 1 ? "" : "s"}</span>
         <span class="chip">Raw value ${money(totals.raw)}</span>
@@ -680,6 +660,7 @@ export function collectionPage(data, chance = null) {
           <button class="chip" data-chance-set>Use</button>
         </div>
         <div class="toolbar__group">
+          <button class="btn btn--primary btn--sm" type="button" data-open="search" aria-label="Search cards and add them to my cards">Add cards</button>
           <button class="btn btn--ghost btn--sm" type="button" data-backup-download aria-label="Download backup file of my cards">Download backup</button>
           <button class="btn btn--ghost btn--sm" type="button" data-backup-upload aria-label="Upload a collection backup file">Upload backup</button>
           <input id="backup-file" type="file" accept=".json,application/json" hidden>
@@ -736,7 +717,7 @@ export function collectionPage(data, chance = null) {
             : `Every row is valued at <b>${overridePct}%</b>, your own figure, instead of the observed rate.`}
             A <b>sale</b> value is the median of the stored PSA sales of that card in that grade (USD only, from CompsAPI's eBay sold listings); the row shows how many sales and which days they sold. The guide value is PriceCharting's published figure and is printed beside a sale value when one is used. Expected proceeds are the chance times the grade-10 value plus the rest times the grade-9 value, each after the sale fee (${(Number(data?.assumptions?.sell_fee_pct || 0.1325) * 100).toFixed(2)}% + ${money(data?.assumptions?.sell_fee_fixed)}) and ${money(data?.assumptions?.ship_graded)} postage on a slab. Grading costs the PSA fee, the return postage and ${money(data?.assumptions?.supplies)} supplies. <b>Grade it</b> means the expected profit over selling raw is at least ${money(plan_margin(rows))}; <b>Sell it raw</b> means it is below zero; anything between is a <b>close call</b>. The break-even is the lowest grade whose value pays the cost and beats the raw sale.</p></div></details>
         ` : `
-          <p class="empty">No card is yours yet. Open a card and press <b>I own this</b>.</p>
+          <p class="empty">No card is yours yet. Press <b>Add cards</b> to find one.</p>
         `}
       </div>
     </div>
@@ -1314,8 +1295,8 @@ export function cardPage(card, { series, days }) {
     ? `PriceCharting lists more than one printing under this name and number, so this card's variant (${esc(card.variant || "unknown")}) chose the page, and the page's heading was read back to check it names that printing.`
     : q.picked_by === "search"
       ? "The search result was this page, so no printing had to be chosen."
-      : q.picked_by === "set_page"
-        ? "The value came from the set page, which lists every card in the set with its Ungraded, Grade 9 and PSA 10 values in one table. The row was matched to this card by its number and printing."
+              : q.picked_by === "set_page"
+        ? "Set page: one table lists Ungraded, Grade 9 and PSA 10 for every card in the set. The row was matched by card number and printing."
         : "How this page was chosen was not recorded for this older read; check the page before trusting it.";
   // The ladder is arithmetic on those sales and on a fee schedule that was imported with
   // its source page. A card with no fee row has no ladder, and says which company is missing.
@@ -1347,20 +1328,15 @@ export function cardPage(card, { series, days }) {
   const postageLine = (company, postage) => {
     const to = postage && postage.to_grader;
     const back = postage && postage.from_grader;
-    const parts = [];
-    parts.push(to
+    const out = to
       ? `to ${esc(company)} ${money(to.amount)} — ${to.basis === "user" ? `your figure, set ${esc(to.verified_at)}` : `published rate, read ${esc(to.verified_at)}`}`
-      : `to ${esc(company)} not recorded — ${esc(company)} publishes no inbound rate because you ship it. Set your own amount in the box below.`);
-    if (back) {
-      const band = `${back.min_cards}-${back.max_cards === null ? "+" : back.max_cards} cards, up to ${back.max_insured_value === null ? "any declared value" : money(back.max_insured_value)} declared`;
-      const where = back.basis === "user"
+      : `to ${esc(company)} not recorded — set your amount in the box above`;
+    const backText = back
+      ? `return ${money(back.amount)} — ${back.basis === "user"
         ? `your figure, set ${esc(back.verified_at)}`
-        : `${esc(company)} return chart, ${band}, read ${esc(back.verified_at)}${back.source_url ? `, <a href="${esc(back.source_url)}" target="_blank" rel="noopener">page</a>` : ""}`;
-      parts.push(`back ${money(back.amount)} — ${where}`);
-    } else {
-      parts.push(`back not recorded — no ${esc(company)} band covers ${money(postage && postage.declared_value_used)} declared`);
-    }
-    return `Postage · ${parts.join(" · ")}`;
+        : `${esc(company)} return chart (${back.min_cards}-${back.max_cards === null ? "+" : back.max_cards} cards, up to ${back.max_insured_value === null ? "any declared value" : money(back.max_insured_value)}), read ${esc(back.verified_at)}${back.source_url ? `, <a href="${esc(back.source_url)}" target="_blank" rel="noopener">page</a>` : ""}`}`
+      : `return not recorded — no ${esc(company)} band covers ${money(postage && postage.declared_value_used)} declared`;
+    return `<b>Postage</b> · ${out} · ${backText}`;
   };
   const hue = hashHue(card.card_key);
 
@@ -1504,7 +1480,7 @@ export function cardPage(card, { series, days }) {
             ${quoteRefusal ? `<p class="tiny" style="margin-top:10px"><b>Why there is no guide value.</b> ${esc(quoteRefusal.detail)} Read ${esc(quoteRefusal.attempted_on)}${quoteRefusal.search_url ? ` (<a href="${esc(quoteRefusal.search_url)}" target="_blank" rel="noopener">search page</a>)` : ""}. The next pass tries again; nothing is estimated in the meantime.</p>` : ""}
             ${graded.count || guideQuotes.length ? `
               ${graded.count ? `<p class="tiny" style="margin-top:10px">Graded, from sold listings: one row per grader and grade. Each sale has its own date and source; the median is arithmetic on those rows, not a valuation.</p>` : ""}
-              ${graded.count ? `<table class="rtable" style="margin-top:12px">
+              ${graded.count ? `<div class="rtable-wrap" style="margin-top:12px"><table class="rtable">
                 <thead><tr><th>Slab</th><th class="num">Sales</th><th class="num">Median</th><th class="num">Low</th><th class="num">High</th><th class="num">Last sold</th></tr></thead>
                 <tbody>${graded.grades.map((g) => `<tr>
                   <td>${esc(g.grading_company)} ${Number.isInteger(g.grade) ? g.grade : g.grade.toFixed(1)}</td>
@@ -1514,40 +1490,56 @@ export function cardPage(card, { series, days }) {
                   <td class="num">${moneyIn(g.high, g.currency)}</td>
                   <td class="num">${esc(g.last_sold)}</td>
                 </tr>`).join("")}</tbody>
-              </table>
+              </table></div>
               <p class="tiny" style="margin-top:10px">Two currencies are never added together, and a grade with no sale is left out rather than filled from the grade beside it.</p>` : ""}
               ${guideQuotes.length ? `
-                <p class="tiny" style="margin-top:12px"><b>Guide values</b> · read ${esc(guideQuotes[0].observed_on)} · ${esc(guideQuotes[0].source_id === "pricecharting_web" ? "PriceCharting" : guideQuotes[0].source_id)}. These are a price guide's current value for a grade, not sales. A sale always wins over a guide value for the same grade.</p>
-                <table class="rtable" style="margin-top:8px">
-                  <thead><tr><th>Grade</th><th class="num">Guide value</th><th class="num">Read</th></tr></thead>
-                  <tbody>${guideQuotes.map((q) => `<tr>
-                    <td>${esc(q.label)}</td>
-                    <td class="num">${moneyIn(q.value, q.currency)}</td>
-                    <td class="num">${esc(q.observed_on)}</td>
-                  </tr>`).join("")}</tbody>
-                </table>
+                <p class="tiny" style="margin-top:12px"><b>Guide values</b> · read ${esc(guideQuotes[0].observed_on)} · ${esc(guideQuotes[0].source_id === "pricecharting_web" ? "PriceCharting" : guideQuotes[0].source_id)}. Current guide value for a grade, not a sale. A sale wins over a guide value for the same grade.</p>
+                <div class="rtable-wrap" style="margin-top:8px">
+                  <table class="rtable">
+                    <thead><tr><th>Grade</th><th class="num">Guide value</th><th class="num">Read</th></tr></thead>
+                    <tbody>${guideQuotes.map((q) => `<tr>
+                      <td>${esc(q.label)}</td>
+                      <td class="num">${moneyIn(q.value, q.currency)}</td>
+                      <td class="num">${esc(q.observed_on)}</td>
+                    </tr>`).join("")}</tbody>
+                  </table>
+                </div>
                 ${guidePages.map((q) => `<p class="tiny" style="margin-top:8px">Page read: <a href="${esc(q.source_url)}" target="_blank" rel="noopener">${esc(q.source_url.replace(/^https?:\/\/[^/]+\/(?:game\/)?/, ""))}</a>. ${sourceNote(q)}</p>`).join("")}
                 ${!guideQuotes[0].picked_by && guideQuotes[0].page_check ? pageCheckLine(guideQuotes[0], card) : ""}
               ` : ""}
               ${missingPostageFor(grading).map((company) => postageBox(company, null, "card", true)).join("")}
-              ${grading.ladders.map((lad) => `
-                <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
-                  <p class="tiny"><b>${esc(lad.company)} · ${esc(lad.tier)}</b> · ${money(lad.fee)} fee + ${lad.ship_out === null ? `postage to ${esc(lad.company)} not recorded` : `${money(lad.ship_out)} to ${esc(lad.company)}`} + ${lad.ship_return === null ? "return postage not recorded" : `${money(lad.ship_return)} back`} + ${money(lad.supplies)} supplies = <b>${money(lad.cost)}</b> to grade one card · fee verified ${esc(lad.fee_verified)}${lad.turnaround_days_max ? ` · up to ${num(lad.turnaround_days_max)} days` : ""}</p>
-                  <p class="tiny">${postageLine(lad.company, lad.postage)}</p>
-                  <table class="rtable" style="margin-top:8px">
-                    <thead><tr><th>Grade</th><th class="num">Sales</th><th class="num">Sale median</th><th class="num">Net after fees</th><th class="num">vs selling raw</th></tr></thead>
-                    <tbody>${lad.rows.map((row) => `<tr>
-                      <td>${esc(row.label)}${row.basis === "guide" ? ' <span class="muted">· guide</span>' : ""}${lad.break_even_grade !== null && row.grade === lad.break_even_grade ? ' <span class="muted">· break-even</span>' : ""}</td>
-                      <td class="num">${row.basis === "guide" ? "—" : num(row.sales)}</td>
-                      <td class="num">${money(row.median)}${row.basis === "guide" ? ' <span class="muted">guide</span>' : ""}</td>
-                      <td class="num">${money(row.net)}</td>
-                      <td class="num ${row.profit >= 0 ? "pos" : "neg"}">${row.profit >= 0 ? "+" : "−"}${money(Math.abs(row.profit))}</td>
-                    </tr>`).join("")}</tbody>
-                  </table>
+              ${grading.ladders.map((lad) => {
+                const shownRefusals = (lad.refusals || []).filter((line) => !String(line).toLowerCase().startsWith("no postage to "));
+                return `
+                <div class="grade-block">
+                  <div class="grade-block__head">
+                    <h3 class="grade-block__title">${esc(lad.company)} · ${esc(lad.tier)}</h3>
+                    <span class="tiny">fee verified ${esc(lad.fee_verified)}${lad.turnaround_days_max ? ` · up to ${num(lad.turnaround_days_max)} days` : ""}</span>
+                  </div>
+                  <div class="grade-costs">
+                    <span>Fee <b>${money(lad.fee)}</b></span>
+                    <span>To ${esc(lad.company)} <b>${lad.ship_out === null ? "not recorded" : money(lad.ship_out)}</b></span>
+                    <span>Return <b>${lad.ship_return === null ? "not recorded" : money(lad.ship_return)}</b></span>
+                    <span>Supplies <b>${money(lad.supplies)}</b></span>
+                    <span>Total to grade <b>${money(lad.cost)}</b></span>
+                  </div>
+                  <p class="tiny" style="margin-top:8px">${postageLine(lad.company, lad.postage)}</p>
+                  <div class="rtable-wrap" style="margin-top:10px">
+                    <table class="rtable">
+                      <thead><tr><th>Grade</th><th class="num">Sales</th><th class="num">Sale median</th><th class="num">Net after fees</th><th class="num">vs selling raw</th></tr></thead>
+                      <tbody>${lad.rows.map((row) => `<tr>
+                        <td>${esc(row.label)}${row.basis === "guide" ? ' <span class="muted">· guide</span>' : ""}${lad.break_even_grade !== null && row.grade === lad.break_even_grade ? ' <span class="muted">· break-even</span>' : ""}</td>
+                        <td class="num">${row.basis === "guide" ? "—" : num(row.sales)}</td>
+                        <td class="num">${money(row.median)}${row.basis === "guide" ? ' <span class="muted">guide</span>' : ""}</td>
+                        <td class="num">${money(row.net)}</td>
+                        <td class="num ${row.profit >= 0 ? "pos" : "neg"}">${row.profit >= 0 ? "+" : "−"}${money(Math.abs(row.profit))}</td>
+                      </tr>`).join("")}</tbody>
+                    </table>
+                  </div>
                   <p class="tiny" style="margin-top:8px">Break-even grade: <b>${lad.break_even_grade === null ? "none at these fees" : `${esc(lad.company)} ${esc(String(lad.break_even_grade))}`}</b>${lad.break_even_grade === null ? " — no grade with a sale covers the fee, the postage and what the raw card sells for." : "."}</p>
-                  ${lad.refusals.map((line) => `<p class="tiny">${esc(line)}</p>`).join("")}
-                </div>
-              `).join("")}
+                  ${shownRefusals.map((line) => `<p class="tiny">${esc(line)}</p>`).join("")}
+                </div>`;
+              }).join("")}
               ${grading.refusals.map((line) => `<p class="tiny" style="margin-top:10px">${esc(line)}. Import a fee schedule to draw this ladder.</p>`).join("")}
               ${grading.assumptions ? `<p class="tiny" style="margin-top:10px">Selling is assumed to cost ${(grading.assumptions.sell_fee_pct * 100).toFixed(2)}% + ${money(grading.assumptions.sell_fee_fixed)} and ${money(grading.assumptions.ship_graded)} postage on a slab (${money(grading.assumptions.ship_raw)} on a raw card). Upcharge risk, insurance and grade odds are not modelled here.</p>` : ""}
             ` : `

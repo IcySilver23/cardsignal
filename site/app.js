@@ -1009,7 +1009,7 @@ function searchInput(value) {
   const query = value.trim();
   const body = document.getElementById("search-results");
   if (query.length < 2) {
-    if (body) body.innerHTML = `<p class="search-hint">Try “Umbreon”, “151”, “Charizard ex” or a set code like “sv03”.</p>`;
+    if (body) body.innerHTML = `<p class="search-hint">Try “Umbreon”, “151”, “Charizard ex” or a card number like “DP10”.</p>`;
     return;
   }
   clearTimeout(searchTimer);

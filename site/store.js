@@ -1090,24 +1090,59 @@ export function alertsData() {
   return cache.alerts;
 }
 
+const foldSearch = (value) => String(value ?? "")
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .toLowerCase();
+
+function searchText(row) {
+  return foldSearch([
+    row.name,
+    row.set_name,
+    row.set_id,
+    row.local_id,
+    row.card_key,
+    row.variant,
+    row.rarity,
+    row.illustrator,
+    row.subtypes,
+  ].filter(Boolean).join(" "));
+}
+
 export async function search(query, limit = 8) {
   const text = String(query || "").trim();
   if (!text) return { query: text, total: 0, offset: 0, returned: 0, results: [] };
   const rows = await loadCatalogue();
-  const lower = text.toLowerCase();
   const owned = new Set(readHoldings().map((row) => row.card_key));
-  const matches = rows.filter((row) => String(row.name || "").toLowerCase().includes(lower));
-  matches.sort((a, b) => {
-    const an = String(a.name || "").toLowerCase();
-    const bn = String(b.name || "").toLowerCase();
-    const rank = (name) => (name === lower ? 0 : name.startsWith(lower) ? 1 : 2);
-    return (rank(an) - rank(bn))
-      || (String(a.name).length - String(b.name).length)
+  const tokens = foldSearch(text).split(/\s+/).filter(Boolean);
+  if (!tokens.length) return { query: text, total: 0, offset: 0, returned: 0, results: [] };
+  const phrase = tokens.join(" ");
+  // A query can name a card, a set, a set code or a card number (for example DP10).
+  // Every word must match somewhere across those fields, so "DP10 Infernape" and
+  // "black star promo infernape" both find the same promo card.
+  const matches = rows.filter((row) => {
+    const value = searchText(row);
+    return tokens.every((token) => value.includes(token));
+  });
+  const score = (row) => {
+    const name = foldSearch(row.name);
+    const local = foldSearch(row.local_id);
+    const setId = foldSearch(row.set_id);
+    const setName = foldSearch(row.set_name);
+    if (name === phrase || local === phrase || setId === phrase) return 0;
+    if (name.startsWith(phrase)) return 1;
+    if (local.startsWith(phrase) || setId.startsWith(phrase)) return 2;
+    if (setName.startsWith(phrase)) return 3;
+    if (name.includes(phrase)) return 4;
+    return 5;
+  };
+  matches.sort((a, b) =>
+    (score(a) - score(b))
+      || (String(a.name || "").length - String(b.name || "").length)
       || textCompare(a.name, b.name)
       || textCompare(a.set_id, b.set_id)
       || textCompare(a.local_id, b.local_id)
-      || textCompare(a.variant, b.variant);
-  });
+      || textCompare(a.variant, b.variant));
   const results = matches.slice(0, limit).map((row) => ({
     card_key: row.card_key,
     name: row.name,
