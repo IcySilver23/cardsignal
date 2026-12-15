@@ -2,11 +2,21 @@
 
 CardSignal is a local Pokémon TCG research tool. It runs on your computer and keeps its data in a local database. It has no accounts, no cloud sync, and no telemetry.
 
-## Public demo
+## Public site
 
-Open the GitHub Pages demo: https://icysilver23.github.io/cardsignal/
+Open the GitHub Pages site: https://icysilver23.github.io/cardsignal/
 
-The demo is a static showcase with made-up sample cards, prices and charts. It does not connect to your local database, live price feeds, backups or Ask AI. No scraped market data is published there.
+The public site is the CardSignal interface reading a real snapshot of the local database, stored as JSON under `site/data/` in this repository. It includes the full 32,243-card catalogue, observed prices and signals, chart history, grading ladders, grade value rankings, the buy list and the 90-day forecast. Ask AI is not on the public site.
+
+My cards, watchlist, alert rules and postage stay in the browser's `localStorage`. My cards can download and restore a JSON backup file. No account or server is needed.
+
+The snapshot is rebuilt from the local database with:
+
+```bash
+.venv/Scripts/python.exe scripts/build_site_data.py
+```
+
+That command reads `data/db/cardsignal.db` in read-only mode and writes `site/data/`. The live site updates after the files are committed and pushed to `main`.
 
 ## What it does
 
@@ -111,7 +121,7 @@ The Python test command needs `requirements-dev.txt`. The Bun test is optional.
 
 ## Project layout
 
-- `site/` — static GitHub Pages demo with sample data.
+- `site/` — static GitHub Pages site (real app UI + JSON data snapshot).
 - `services/api/` — FastAPI app and the local web page (`static/`).
 - `services/workers/` — data imports, price bars, forecasts, and scheduler.
 - `packages/` — shared database, config, adapters, indicators, and grading logic.
