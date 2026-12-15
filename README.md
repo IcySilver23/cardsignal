@@ -38,6 +38,12 @@ python -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements-dev.txt
 ```
 
+If Git Bash says `python: command not found`, create the virtual environment with the full path to your Python. For example:
+
+```bash
+"/c/Users/$USERNAME/AppData/Local/Programs/Python/Python313/python.exe" -m venv .venv
+```
+
 `requirements.txt` installs the packages the site needs to run. `requirements-dev.txt` adds the test tools.
 
 Create the database:
