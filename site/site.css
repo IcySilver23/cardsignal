@@ -363,7 +363,7 @@ svg { display: block; }
 
 .ct { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .ct__hit { position: absolute; inset: 0; z-index: 1; border-radius: 10px; }
-img.is-broken { opacity: 0; }
+img.is-broken { object-fit: cover; background: #0c0d14; }
 /* Card art never survives a 16:9 crop: show the whole printing instead. */
 .thumb-wide {
   height: 100%; width: 100%; aspect-ratio: auto !important;

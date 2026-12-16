@@ -18,7 +18,7 @@ The snapshot is rebuilt from the local database with:
 .venv/Scripts/python.exe scripts/build_site_data.py
 ```
 
-That command reads `data/db/cardsignal.db` in read-only mode and writes `site/data/` (ignored by Git). To build and publish it to GitHub by hand:
+That command reads `data/db/cardsignal.db` in read-only mode and writes `site/data/` (ignored by Git). To preview `site/` locally without building data, serve the folder over HTTP; when `site/data/` is missing, the page reads the newest public snapshot from `https://icysilver23.github.io/cardsignal/data/`. To build and publish it to GitHub by hand:
 
 ```bash
 .venv/Scripts/python.exe scripts/publish_daily_site.py --force

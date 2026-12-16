@@ -10,7 +10,38 @@
 // localStorage. They are not sent to a server. The collection backup downloads and
 // restores a JSON file on this computer.
 
-const DATA = "./data";
+// Data lives next to the page. A local checkout has no site/data/ folder because the
+// snapshot is not committed; when the page is served from one, read the live public
+// snapshot instead of showing an empty catalogue.
+const LOCAL_DATA = "./data";
+const PUBLIC_DATA = "https://icysilver23.github.io/cardsignal/data";
+const onPublicSite = location.hostname === "icysilver23.github.io"
+  && location.pathname.startsWith("/cardsignal");
+const DATA_BASES = onPublicSite ? [LOCAL_DATA] : [LOCAL_DATA, PUBLIC_DATA];
+let dataBase = onPublicSite ? LOCAL_DATA : null;
+let dataBasePromise = null;
+
+function resolveDataBase() {
+  if (dataBase) return Promise.resolve(dataBase);
+  if (!dataBasePromise) {
+    dataBasePromise = (async () => {
+      for (const base of DATA_BASES) {
+        try {
+          const response = await fetch(`${base}/meta.json`, { cache: "no-cache" });
+          if (response.ok) {
+            dataBase = base;
+            return base;
+          }
+        } catch {
+          // Try the next source.
+        }
+      }
+      dataBase = LOCAL_DATA;
+      return dataBase;
+    })();
+  }
+  return dataBasePromise;
+}
 
 const cache = {
   meta: null,
@@ -45,7 +76,8 @@ const POSTAGE_KEY = "cardsignal.site.postage.v1";
 const LEGACY_WATCH_KEY = "cardsignal.watch.v1";
 
 async function getJSON(path) {
-  const response = await fetch(path);
+  const base = await resolveDataBase();
+  const response = await fetch(`${base}/${path}`, { cache: "no-cache" });
   if (!response.ok) throw new Error(`${path} → HTTP ${response.status}`);
   return response.json();
 }
@@ -79,7 +111,7 @@ function round2(value) {
 // ── shared reads ────────────────────────────────────────────────────────────
 
 async function loadMeta() {
-  if (!cache.meta) cache.meta = await getJSON(`${DATA}/meta.json`);
+  if (!cache.meta) cache.meta = await getJSON("meta.json");
   return cache.meta;
 }
 
@@ -96,7 +128,7 @@ function shardFor(cardKey) {
 async function loadShard(cardKey) {
   const shard = shardFor(cardKey);
   if (!cache.shards.has(shard)) {
-    cache.shards.set(shard, getJSON(`${DATA}/card/${String(shard).padStart(3, "0")}.json`));
+    cache.shards.set(shard, getJSON(`card/${String(shard).padStart(3, "0")}.json`));
   }
   const body = await cache.shards.get(shard);
   return body;
@@ -112,7 +144,7 @@ async function loadExtras(cardKey) {
 
 async function loadCatalogue() {
   if (cache.cards) return cache.cards;
-  const body = await getJSON(`${DATA}/cards.json`);
+  const body = await getJSON("cards.json");
   const cols = body.cols;
   const rows = [];
   const map = new Map();
@@ -133,14 +165,14 @@ async function loadCatalogue() {
 
 export async function showcase(limit = 140) {
   if (!cache.showcase) {
-    const body = await getJSON(`${DATA}/showcase.json`);
+    const body = await getJSON("showcase.json");
     cache.showcase = body.results.filter((card) => card.image_url);
   }
   return cache.showcase;
 }
 
 export async function movers(limit = 3) {
-  const body = await getJSON(`${DATA}/movers.json`);
+  const body = await getJSON("movers.json");
   return { ...body, returned: Math.min(limit, (body.results || []).length), results: (body.results || []).slice(0, limit) };
 }
 
@@ -451,7 +483,7 @@ function applyPostageToWorth(body) {
 }
 
 export async function worthGrading(days = 30, limit = 120) {
-  if (!cache.worth) cache.worth = await getJSON(`${DATA}/grading-worth.json`);
+  if (!cache.worth) cache.worth = await getJSON("grading-worth.json");
   const raw = cache.worth[String(days)] || cache.worth["30"];
   if (!raw) return null;
   const body = applyPostageToWorth(raw);
@@ -460,7 +492,7 @@ export async function worthGrading(days = 30, limit = 120) {
 }
 
 export async function buy(budget = 100, limit = 120) {
-  if (!cache.buy) cache.buy = await getJSON(`${DATA}/buy.json`);
+  if (!cache.buy) cache.buy = await getJSON("buy.json");
   const body = cache.buy[String(budget)] || cache.buy["100"];
   if (!body) return null;
   if (limit >= 120) return body;
@@ -468,12 +500,12 @@ export async function buy(budget = 100, limit = 120) {
 }
 
 export async function forecast() {
-  if (!cache.forecast) cache.forecast = await getJSON(`${DATA}/forecast.json`);
+  if (!cache.forecast) cache.forecast = await getJSON("forecast.json");
   return cache.forecast.report;
 }
 
 export async function forecastCards(direction = "rise", limit = 60, offset = 0) {
-  if (!cache.forecast) cache.forecast = await getJSON(`${DATA}/forecast.json`);
+  if (!cache.forecast) cache.forecast = await getJSON("forecast.json");
   const source = cache.forecast[direction === "sink" ? "sink" : "rise"];
   if (!source) return { status: "refused", direction, total: 0, offset, limit, results: [], reason: "No list is stored." };
   const results = offset ? [] : (source.results || []).slice(0, limit);

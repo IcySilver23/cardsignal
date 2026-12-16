@@ -1278,11 +1278,43 @@ function toast(message) {
   }, 1900);
 }
 
-// Artwork is served by TCGdex; a printing with no asset must not leave a broken
-// icon in a hero. The box keeps its size and the panel shows its own background.
+// Artwork is served by TCGdex. If one size fails, try the other; if both fail
+// (for example a network that blocks the image host), show a card-back placeholder
+// so the layout still reads as cards instead of empty dark boxes.
+const CARD_BACK = (() => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="245" height="337" viewBox="0 0 245 337">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1d2b"/><stop offset="1" stop-color="#0c0d14"/></linearGradient></defs>
+    <rect width="245" height="337" rx="12" fill="url(#g)"/>
+    <rect x="12" y="12" width="221" height="313" rx="8" fill="none" stroke="#2b2e44" stroke-width="2"/>
+    <circle cx="122.5" cy="160" r="54" fill="none" stroke="#3a3e5c" stroke-width="2"/>
+    <circle cx="122.5" cy="160" r="36" fill="none" stroke="#4b5077" stroke-width="2"/>
+    <path d="M122.5 124 L158.5 160 L122.5 196 L86.5 160 Z" fill="#6c74a8" fill-opacity=".45"/>
+    <text x="122.5" y="300" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" letter-spacing="2" fill="#7d83a8">CARDSIGNAL</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+})();
+
 document.addEventListener("error", (event) => {
   const img = event.target;
-  if (img instanceof HTMLImageElement) img.classList.add("is-broken");
+  if (!(img instanceof HTMLImageElement)) return;
+  const src = img.getAttribute("src") || "";
+  const tried = (img.dataset.fallbackTried || "").split(",").filter(Boolean);
+  if (tried.includes("back")) return;
+  const retry = (tag, next) => {
+    if (tried.includes(tag) || next === src) return false;
+    tried.push(tag);
+    img.dataset.fallbackTried = tried.join(",");
+    img.src = next;
+    return true;
+  };
+  if (/\/low\.webp(\?.*)?$/.test(src)) {
+    if (retry("high", src.replace(/\/low\.webp(\?.*)?$/, "/high.webp"))) return;
+  } else if (/\/high\.webp(\?.*)?$/.test(src)) {
+    if (retry("low", src.replace(/\/high\.webp(\?.*)?$/, "/low.webp"))) return;
+  }
+  img.dataset.fallbackTried = `${tried.join(",")}${tried.length ? "," : ""}back`;
+  img.classList.add("is-broken");
+  img.src = CARD_BACK;
 }, true);
 
 // ── boot ────────────────────────────────────────────────────────────────────
