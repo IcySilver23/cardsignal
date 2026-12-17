@@ -3,8 +3,8 @@
 // One render path: a route resolves data through store.js, views.js returns HTML,
 // then the enhancers below attach behaviour. Nothing here writes to the database.
 
-import * as S from "./store.js";
-import * as V from "./views.js";
+import * as S from "./store.js?v=20261217";
+import * as V from "./views.js?v=20261217";
 
 const main = () => document.getElementById("main");
 

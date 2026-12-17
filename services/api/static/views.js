@@ -2,7 +2,7 @@
 // routing and behaviour. Every number below is a catalogue field, an observed price,
 // or arithmetic on observed prices. Where there is no observation the page says so.
 
-import * as S from "./store.js";
+import * as S from "./store.js?v=20261217";
 
 const { esc, money, moneyIn, pct, num, compact } = S;
 
