@@ -401,7 +401,11 @@ def grade_plan(
     if nine_value is None:
         refusals.append("no grade 9 guide value or sold price is stored for this card")
     if fee_row is None:
-        refusals.append("no PSA grading fee has been imported")
+        refusals.append(
+            "no open PSA grading tier covers this card"
+            if fee_rows
+            else "no PSA grading fee has been imported"
+        )
 
     if refusals:
         # The values are still reported when the guide or the sales hold them: a card
@@ -676,11 +680,19 @@ def compare(
     for company in companies:
         rows = fees.get(company) or []
         if not rows:
-            refusals.append(f"no {company} grading fee has been imported")
+            if company == "ACE":
+                refusals.append(
+                    "ACE bills in pounds, so its fee is not part of this USD ladder"
+                )
+            else:
+                refusals.append(f"no {company} grading fee has been imported")
             continue
         if raw_price is None or raw_price <= 0 or raw_currency not in (None, "USD"):
             continue
         fee_row = pick_tier(rows, sales=[s for s in sales if s["grading_company"] == company])
+        if fee_row is None:
+            refusals.append(f"no {company} grading tier is open for this card")
+            continue
         ladders.append(
             ladder(
                 company=company,
@@ -704,28 +716,46 @@ def compare(
     }
 
 
-def pick_tier(rows: list[dict[str, Any]], *, sales: list[dict[str, Any]]) -> dict[str, Any]:
-    """The cheapest current tier whose declared-value cap the top grade fits under.
+def pick_tier(
+    rows: list[dict[str, Any]], *, sales: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """The cheapest open single-card tier whose declared-value cap covers the top grade.
 
-    A ladder that used an expensive tier would make every card look unprofitable, and one
-    that used a tier the card cannot enter would break use apart from what a seller would
-    actually pay. Rows arrive newest first per tier; the first row per tier is its current
-    schedule.
+    A sold-out tier (`available = 0`) is skipped even when it is cheapest. Rows arrive
+    newest first per tier; the first row per tier is its current schedule.
+
+    When the top grade is worth more than every open single-card cap, the highest-cap
+    single-card tier is used: choosing the cheapest fallback would price a $120,000 CGC
+    card at Economy even though Economy only covers $1,000.
     """
     current: dict[str, dict[str, Any]] = {}
     for row in rows:
+        if row.get("available") is not None and int(row["available"]) == 0:
+            continue
         current.setdefault(str(row["tier"]), row)
+    if not current:
+        return None
     top_value = max((float(sale["price"]) for sale in sales), default=0.0)
-    eligible = [
+    # A tier with a minimum order is not a price one card can pay: PSA Bulk needs 15
+    # cards and CGC Bulk needs 25, and both are the cheapest tier on their page.
+    single = [
         row
         for row in current.values()
-        # A tier with a minimum order is not a price one card can pay: PSA Bulk needs 15
-        # cards and CGC Bulk needs 25, and both are the cheapest tier on their page.
-        if (row.get("min_cards") is None or int(row["min_cards"]) <= 1)
-        and (
-            row.get("max_declared_value") is None
-            or float(row["max_declared_value"]) >= top_value
-        )
+        if row.get("min_cards") is None or int(row["min_cards"]) <= 1
     ]
-    pool = eligible or list(current.values())
+    covering = [
+        row
+        for row in single
+        if row.get("max_declared_value") is None
+        or float(row["max_declared_value"]) >= top_value
+    ]
+    if covering:
+        return min(covering, key=lambda row: float(row["fee"]))
+    capped = [row for row in single if row.get("max_declared_value") is not None]
+    if capped:
+        return max(
+            capped,
+            key=lambda row: (float(row["max_declared_value"]), float(row["fee"])),
+        )
+    pool = single or list(current.values())
     return min(pool, key=lambda row: float(row["fee"]))

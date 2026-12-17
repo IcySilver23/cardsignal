@@ -323,12 +323,33 @@ function currentPostageMap() {
 
 function postageState(company = "PSA") {
   const stamp = currentPostageMap()[company];
-  return {
-    company,
-    to_grader: stamp
-      ? { amount: round2(stamp.amount), set_on: stamp.set_on, source_kind: "user" }
-      : null,
-  };
+  if (stamp) {
+    return {
+      company,
+      to_grader: {
+        amount: round2(stamp.amount),
+        set_on: stamp.set_on,
+        source_kind: "user",
+        basis: "user",
+      },
+    };
+  }
+  const fallback = cache.meta?.postage?.[company]?.to_grader?.[0]
+    || cache.meta?.postage?.PSA?.to_grader?.[0]
+    || null;
+  if (fallback) {
+    const kind = fallback.source_kind || "estimate";
+    return {
+      company,
+      to_grader: {
+        amount: round2(fallback.amount),
+        set_on: fallback.verified_at || fallback.set_on || null,
+        source_kind: kind,
+        basis: fallback.basis || kind,
+      },
+    };
+  }
+  return { company, to_grader: null };
 }
 
 function adjustGradingForPostage(grading, postageMap) {
@@ -684,7 +705,6 @@ export async function holdings(chance = null) {
     if (verdict && Object.prototype.hasOwnProperty.call(verdicts, verdict)) verdicts[verdict] += 1;
   }
   const rates = results.map((row) => row.chance.rate).filter((rate) => rate !== null && rate !== undefined);
-  const stamp = postageMap.PSA;
   const body = {
     total: results.length,
     chance_of_ten: chance === null || chance === undefined ? null : Number(chance),
@@ -703,10 +723,7 @@ export async function holdings(chance = null) {
     basis: planBasis(results),
     note: "Each plan compares grading at PSA with selling the card raw today. A card with stored slab sales uses the median sold price for grade 9 and 10 and shows the PriceCharting guide beside it; a card without sales uses the guide value. The chance of a 10 is the share of the card's set that PSA graded a 10, which describes the cards people sent in, not the odds for one copy.",
     assumptions: cache.meta?.assumptions || { sell_fee_pct: 0.1325, sell_fee_fixed: 0.3, ship_raw: 5, ship_graded: 8, supplies: 1.5 },
-    postage: {
-      company: "PSA",
-      to_grader: stamp ? { amount: round2(stamp.amount), set_on: stamp.set_on, source_kind: "user" } : null,
-    },
+    postage: postageState("PSA"),
     results,
   };
   cache.holdings.set(token, body);

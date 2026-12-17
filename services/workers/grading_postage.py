@@ -16,6 +16,13 @@ So a postage row is one of two things, and it says which:
 A published chart is a grid (items × declared value), so the ladder picks the cell a
 one-card submission lands in: the smallest band whose declared-value ceiling still covers
 the card. Nothing is interpolated, and a card above every band is a refusal, not a guess.
+
+Planning rows add an automatic, clearly labelled estimate where a leg has no usable rate:
+$9.50 to ship one card to the grader (USPS Ground Advantage / Priority Mail retail and
+commercial range) and $24.99 back when the grader publishes no return band for that value.
+Those rows have `source_kind='estimate'` and are never stored in `grading_postage`. A user
+figure still beats them, and a published chart still beats them wherever a band covers
+the declared value.
 """
 
 from __future__ import annotations
@@ -58,6 +65,11 @@ VALUES (?,?,'USD',?,1,NULL,NULL,?,?, 'user', NULL, ?, ?)
 """
 
 DIRECTIONS = ("to_grader", "from_grader")
+
+DEFAULT_OUTBOUND_POSTAGE = 9.50
+DEFAULT_RETURN_POSTAGE = 24.99
+DEFAULT_POSTAGE_CHECKED = "2026-12-17"
+DEFAULT_OUTBOUND_SOURCE_URL = "https://www.usps.com/business/prices.htm"
 
 
 class Refusal(Exception):
@@ -168,14 +180,17 @@ def import_rows(
             report["refused"].append({"line": line, "reason": str(exc)})
             continue
 
+        exists = conn.execute(
+            """SELECT 1 FROM grading_postage
+                WHERE company = ? AND direction = ? AND min_cards = ?
+                  AND max_insured_value IS ? AND effective_date = ?""",
+            (company, direction, min_cards, cap, effective),
+        ).fetchone()
+        if exists:
+            report["duplicates"] += 1
+            continue
         if dry_run:
-            exists = conn.execute(
-                """SELECT 1 FROM grading_postage
-                    WHERE company = ? AND direction = ? AND min_cards = ?
-                      AND max_insured_value IS ? AND effective_date = ?""",
-                (company, direction, min_cards, cap, effective),
-            ).fetchone()
-            report["duplicates" if exists else "imported"] += 1
+            report["imported"] += 1
             continue
 
         cursor = conn.execute(INSERT, values)
@@ -257,4 +272,53 @@ def rows_for(conn: sqlite3.Connection) -> dict[str, dict[str, list[dict[str, Any
     ):
         entry = found.setdefault(str(row["company"]), {"to_grader": [], "from_grader": []})
         entry[str(row["direction"])].append(dict(row))
+    return found
+
+
+def _estimate_row(company: str, direction: str, amount: float) -> dict[str, Any]:
+    outbound = direction == "to_grader"
+    return {
+        "company": company,
+        "direction": direction,
+        "currency": "USD",
+        "amount": round(float(amount), 2),
+        "min_cards": 1,
+        "max_cards": None,
+        "max_insured_value": None,
+        "method": (
+            "USPS Ground Advantage / Priority Mail estimate"
+            if outbound
+            else "Insured return shipping estimate"
+        ),
+        "effective_date": DEFAULT_POSTAGE_CHECKED,
+        "source_kind": "estimate",
+        "source_url": DEFAULT_OUTBOUND_SOURCE_URL if outbound else None,
+        "verified_at": DEFAULT_POSTAGE_CHECKED,
+        "notes": (
+            "Default estimate for one card; change it if you know your own cost."
+            if outbound
+            else "Default estimate while the grader publishes no return rate for this value."
+        ),
+    }
+
+
+def planning_rows(conn: sqlite3.Connection) -> dict[str, dict[str, list[dict[str, Any]]]]:
+    """Stored postage plus automatic estimates for legs with no usable rate.
+
+    Returns a new dict; nothing is written to the database. The returned rows are what
+    the ladder and the pages should use, so adding a card needs no postage setup.
+    """
+    found = rows_for(conn)
+    for company in sorted(GRADERS):
+        entry = found.setdefault(company, {"to_grader": [], "from_grader": []})
+        if not entry["to_grader"]:
+            entry["to_grader"].append(
+                _estimate_row(company, "to_grader", DEFAULT_OUTBOUND_POSTAGE)
+            )
+        # A published open-top band already covers every value; otherwise add a labelled
+        # estimate so a high-value or uncharted return leg is not silently zero.
+        if not any(row.get("max_insured_value") is None for row in entry["from_grader"]):
+            entry["from_grader"].append(
+                _estimate_row(company, "from_grader", DEFAULT_RETURN_POSTAGE)
+            )
     return found

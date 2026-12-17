@@ -91,6 +91,7 @@ LIMIT ?
 GRADING_FEES = """
 SELECT * FROM grading_company_spec
  WHERE effective_date <= date('now')
+   AND COALESCE(available, 1) = 1
  ORDER BY company, tier, effective_date DESC
 """
 
@@ -1246,7 +1247,7 @@ def grading_comparison(conn: sqlite3.Connection, card_key: str) -> dict[str, Any
         sales=sales,
         fees=fees,
         quotes=graded_quotes(conn, card_key),
-        postage=grading_postage.rows_for(conn),
+        postage=grading_postage.planning_rows(conn),
     )
 
 
@@ -1433,6 +1434,8 @@ def grading_rank(
     current_psa: list[dict[str, Any]] = []
     seen_tiers: set[str] = set()
     for fee_row in psa_rows:
+        if fee_row.get("available") is not None and int(fee_row["available"]) == 0:
+            continue
         tier = str(fee_row.get("tier") or "")
         if tier in seen_tiers:
             continue
@@ -1452,7 +1455,7 @@ def grading_rank(
             ).days > economics.STALE_DAYS
         except ValueError:
             fee_stale = False
-    postage = grading_postage.rows_for(conn)
+    postage = grading_postage.planning_rows(conn)
     psa_postage = postage.get("PSA") or {}
     pops = {str(row["card_key"]): dict(row) for row in conn.execute("SELECT * FROM card_pop")}
     gems = {str(row["set_id"]): dict(row) for row in conn.execute("SELECT * FROM gem_rate")}
@@ -1477,8 +1480,30 @@ def grading_rank(
             if fee_row.get("max_declared_value") is None
             or float(fee_row["max_declared_value"]) >= value
         ]
-        pool = covering or current_psa
-        chosen = min(pool, key=lambda item: float(item["fee"])) if pool else None
+        if covering:
+            chosen = min(covering, key=lambda item: float(item["fee"]))
+        else:
+            # A value above every cap takes the highest-cap single-card tier, never the
+            # cheapest tier that does not cover it.
+            capped = [
+                fee_row
+                for fee_row in eligible_tiers
+                if fee_row.get("max_declared_value") is not None
+            ]
+            if capped:
+                chosen = max(
+                    capped,
+                    key=lambda item: (
+                        float(item["max_declared_value"]),
+                        float(item["fee"]),
+                    ),
+                )
+            else:
+                chosen = (
+                    min(eligible_tiers, key=lambda item: float(item["fee"]))
+                    if eligible_tiers
+                    else None
+                )
         if chosen is not None and not fee_stale:
             # The fee schedule is current; skip the per-card date parse `grade_plan` does
             # only to write a stale-fee note. A stale schedule keeps the date so the note
@@ -2208,13 +2233,13 @@ SELECT h.card_key, h.paid_usd, h.added_at,
 
 
 def postage_state(conn: sqlite3.Connection, company: str = "PSA") -> dict[str, Any]:
-    """The postage the page needs: the outbound leg the owner set, and the day they set it.
+    """The postage the page needs: outbound amount, source and the day it was checked.
 
-    Neither company publishes what you pay to ship a card to it, so this leg exists only
-    as the owner's own number. `to_grader` is None until they set one, and the pages say
-    that every verdict leaves the leg out while it is None.
+    A figure the owner saved wins. Otherwise the automatic default estimate is returned,
+    so adding a card needs no postage setup; `source_kind` says whether the amount is the
+    user's figure, a published chart or an estimate.
     """
-    rows = grading_postage.rows_for(conn).get(company) or {}
+    rows = grading_postage.planning_rows(conn).get(company) or {}
     leg = (rows.get("to_grader") or [None])[0]
     return {
         "company": company,
@@ -2223,6 +2248,7 @@ def postage_state(conn: sqlite3.Connection, company: str = "PSA") -> dict[str, A
                 "amount": round(float(leg["amount"]), 2),
                 "set_on": leg["verified_at"],
                 "source_kind": leg["source_kind"],
+                "basis": leg["source_kind"],
             }
             if leg is not None
             else None
@@ -2234,8 +2260,9 @@ def holdings(conn: sqlite3.Connection, chance_of_ten: float | None = None) -> di
     """The owner's cards, each with a grade-or-sell-raw plan and a chance of a 10.
 
     One decision per card: what the card sells for raw today, what it sells for at grade 9
-    and 10 after the sale fee and shipping, what grading costs (PSA fee, return postage,
-    supplies; the owner's outbound postage when it is set), the break-even grade at guide
+    and 10 after the sale fee and shipping, what grading costs (PSA fee, automatic estimate
+    for postage both ways unless the grader publishes a return band or the owner saved a
+    figure, supplies), the break-even grade at guide
     values, and the expected profit at the chance of a 10.
 
     The chance is observed where it can be: PSA's own population report says how many
@@ -2250,7 +2277,7 @@ def holdings(conn: sqlite3.Connection, chance_of_ten: float | None = None) -> di
     for row in conn.execute(GRADING_FEES):
         fees.setdefault(str(row["company"]), []).append(dict(row))
     psa_rows = fees.get("PSA") or []
-    postage = grading_postage.rows_for(conn)
+    postage = grading_postage.planning_rows(conn)
 
     results: list[dict[str, Any]] = []
     held = [dict(row) for row in conn.execute(HOLDING_ROWS)]

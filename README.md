@@ -10,6 +10,8 @@ The public site is the CardSignal interface reading a real snapshot of the local
 
 My cards, watchlist, alert rules and postage stay in the browser's `localStorage`. My cards can download and restore a JSON backup file. No account or server is needed.
 
+Grading plans use built-in current fee schedules for PSA, CGC, BGS, SGC and TAG, and start with an automatic postage estimate, so adding a card needs no fee or postage setup. A postage figure you save in the browser still overrides the estimate. ACE prices in GBP and is not part of the USD ladder.
+
 Snapshot data is not committed to Git history. It is uploaded as assets on dated `site-data-*` GitHub Releases. The `Deploy GitHub Pages` workflow downloads the newest data release into `site/data/` during deployment, so daily updates add no commits and do not grow the repository. Only the newest two data releases are kept.
 
 The snapshot is rebuilt from the local database with:

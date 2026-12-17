@@ -518,7 +518,7 @@ export function gradingRanking(data, days = 30) {
         ${Number(rule.excluded_other_printing || 0) ? `<p class="tiny"><b>${num(rule.excluded_other_printing)} card${Number(rule.excluded_other_printing) === 1 ? " is" : "s are"} left out because the raw price is lower than the same card's unlimited printing.</b> A 1st edition card costs more than its unlimited printing, so a lower price belongs to the other printing: Base Set Charizard's 1st edition row carries $350 while its unlimited copy carries $961. That price is still stored and still shown on the card page, and the page there says why the plan does not use it.</p>` : ""}
         ${Number(rule.excluded_suspect || 0) ? `<p class="tiny"><b>${num(rule.excluded_suspect)} card${Number(rule.excluded_suspect) === 1 ? "" : "s"} are left out because their PSA 10 guide value is more than ${num(rule.suspect_ratio || 20)}\u00d7 their own grade 9 value.</b> A gap that size is a bad value at the source, not a market: PriceCharting's page for Garchomp 97 lists a PSA 10 at $900,000 beside a grade 9 at $5,650. The value is still stored, and the card page still quotes it.</p>` : ""}
         ${Number(rule.excluded_implausible || 0) ? `<p class="tiny"><b>${num(rule.excluded_implausible)} card${Number(rule.excluded_implausible) === 1 ? " is" : "s are"} left out because the grade 9 guide value is more than ${num(rule.implausible_ratio || 100)}\u00d7 the raw price.</b> A grade 9 copy is close to the raw card in condition, so a grade 9 guide value a hundred times the raw price is a bad value at the source, not a grade premium: PriceCharting lists Rare Candy (Sun & Moon 129) at $29,281 for a grade 9 and $35,137 for a PSA 10 against a $0.29 raw price. The two grades look normal next to each other, so the rule above cannot see it. The values stay stored, and the card page still quotes them.</p>` : ""}
-        <p class="tiny"><b>How the rank is worked out.</b> Expected proceeds = chance of a 10 × the grade-10 value + (1 − chance) × the grade-9 value, each after the sale fee (${sellPct}% + ${sellFixed}) and ${shipGraded} postage on a slab. Expected profit = expected proceeds − the PSA fee − postage to PSA − return postage − ${supplies} supplies − what you keep from selling the card raw today (after the sale fee and ${shipRaw} postage). <b>Grade it</b> means the expected profit is at least ${money(margin)}; <b>Sell it raw</b> means it is below zero; anything between is a <b>close call</b>.${postageMissing ? " <b>Postage to PSA is not set, so every expected profit leaves it out and reads a little too high.</b> Set it in the box above to include it." : ""}</p>
+        <p class="tiny"><b>How the rank is worked out.</b> Expected proceeds = chance of a 10 × the grade-10 value + (1 − chance) × the grade-9 value, each after the sale fee (${sellPct}% + ${sellFixed}) and ${shipGraded} postage on a slab. Expected profit = expected proceeds − the PSA fee − postage to PSA − return postage − ${supplies} supplies − what you keep from selling the card raw today (after the sale fee and ${shipRaw} postage). <b>Grade it</b> means the expected profit is at least ${money(margin)}; <b>Sell it raw</b> means it is below zero; anything between is a <b>close call</b>. Postage starts as an automatic estimate (${money(postage.to_grader?.amount ?? 9.5)} to PSA, plus the return rate or a default estimate); change it in the box above only if you know your own cost.${postageMissing ? " <b>Postage to PSA is not set, so every expected profit leaves it out and reads a little too high.</b> Set it in the box above to include it." : ""}</p>
         <p class="tiny"><b>Where the chance of a 10 comes from.</b> Each row uses the card's own PSA 10 share when its population has been read (the card's 10 count over every copy of that card PSA graded, through CompsAPI), otherwise its set's share (the set's PSA 10 count over every copy PSA graded, published by CardTrack). ${num(chanceCounts.card_rows || 0)} row${Number(chanceCounts.card_rows) === 1 ? " uses" : "s use"} the card's own rate and ${num(chanceCounts.set_rows || 0)} use the set's. Either share describes the copies people sent in, not the odds that your copy grades 10. A card with neither rate is not ranked and is listed below.</p>
         <p class="tiny"><b>These are guide values, not sales.</b> Grade values are PriceCharting's published values, or a median of stored sold slab prices where the card has them (the row says which). The raw price is the last marketplace value this archive stored for the card's own printing, quoted in USD, or its ungraded guide value where that marketplace price belongs to another printing. A high expected profit rests on the guide value being right: it is not proof anyone paid it.${feeInfo.verified_at ? ` PSA fees last checked ${esc(feeInfo.verified_at)}${feeInfo.stale ? " — that schedule is stale, confirm the fee before submitting" : ""}.` : ""}</p>
         </div></details>
@@ -622,8 +622,14 @@ function missingPostageFor(grading) {
 }
 
 function postageBox(company, leg, where, missing) {
+  const basis = leg ? (leg.basis || leg.source_kind || "estimate") : null;
+  const sourceText = basis === "user"
+    ? `your figure, set ${esc(leg.set_on)}`
+    : basis === "estimate"
+      ? `default estimate, checked ${esc(leg.set_on)} — change it only if you know your own cost`
+      : `published rate, read ${esc(leg.set_on)}`;
   const sentence = leg
-    ? `<b>Postage to ${esc(company)}: ${money(leg.amount)}</b> · your figure, set ${esc(leg.set_on)}.`
+    ? `<b>Postage to ${esc(company)}: ${money(leg.amount)}</b> · ${sourceText}.`
     : missing
       ? `<b>Postage to ${esc(company)} is not set.</b> Profit leaves it out and reads high.`
       : `<b>Postage to ${esc(company)} is not set.</b>`;
@@ -734,7 +740,7 @@ export function collectionPage(data, chance = null) {
           <details class="note-fold" style="margin-top:12px"><summary>How chance and profit are worked out</summary><div class="note-fold__body"><p class="tiny" style="margin:0"><b>Where the chance of a 10 comes from.</b> ${overridePct === null
             ? `Each row uses the card's own PSA 10 rate when its population has been read: the card's 10 count over every copy of that card PSA graded (PSA's report, through CompsAPI). Otherwise it uses its set's share: the set's PSA 10 count over every copy PSA graded${dated ? `, counts as of ${esc(dated)}` : ""} (published by CardTrack under CC-BY 4.0). ${own} of ${rows.length} row${rows.length === 1 ? " uses" : "s use"} the card's own rate, ${observed} ${observed === 1 ? "uses" : "use"} the set's${assumed ? `, and ${assumed} use 30% because no rate is stored, which the row says` : ""}. Either share describes the copies people sent in, not the odds that one copy grades 10.`
             : `Every row is valued at <b>${overridePct}%</b>, your own figure, instead of the observed rate.`}
-            A <b>sale</b> value is the median of the stored PSA sales of that card in that grade (USD only, from CompsAPI's eBay sold listings); the row shows how many sales and which days they sold. The guide value is PriceCharting's published figure and is printed beside a sale value when one is used. Expected proceeds are the chance times the grade-10 value plus the rest times the grade-9 value, each after the sale fee (${(Number(data?.assumptions?.sell_fee_pct || 0.1325) * 100).toFixed(2)}% + ${money(data?.assumptions?.sell_fee_fixed)}) and ${money(data?.assumptions?.ship_graded)} postage on a slab. Grading costs the PSA fee, the return postage and ${money(data?.assumptions?.supplies)} supplies. <b>Grade it</b> means the expected profit over selling raw is at least ${money(plan_margin(rows))}; <b>Sell it raw</b> means it is below zero; anything between is a <b>close call</b>. The break-even is the lowest grade whose value pays the cost and beats the raw sale.</p></div></details>
+            A <b>sale</b> value is the median of the stored PSA sales of that card in that grade (USD only, from CompsAPI's eBay sold listings); the row shows how many sales and which days they sold. The guide value is PriceCharting's published figure and is printed beside a sale value when one is used. Expected proceeds are the chance times the grade-10 value plus the rest times the grade-9 value, each after the sale fee (${(Number(data?.assumptions?.sell_fee_pct || 0.1325) * 100).toFixed(2)}% + ${money(data?.assumptions?.sell_fee_fixed)}) and ${money(data?.assumptions?.ship_graded)} postage on a slab. Grading costs the PSA fee, postage both ways (published rates or a clearly labelled default estimate) and ${money(data?.assumptions?.supplies)} supplies. <b>Grade it</b> means the expected profit over selling raw is at least ${money(plan_margin(rows))}; <b>Sell it raw</b> means it is below zero; anything between is a <b>close call</b>. The break-even is the lowest grade whose value pays the cost and beats the raw sale.</p></div></details>
         ` : `
           <p class="empty">No card is yours yet. Open a card and press <b>I own this</b>.</p>
         `}
@@ -1347,14 +1353,23 @@ export function cardPage(card, { series, days }) {
   const postageLine = (company, postage) => {
     const to = postage && postage.to_grader;
     const back = postage && postage.from_grader;
+    const describe = (leg) => {
+      const basis = leg.basis || leg.source_kind || "estimate";
+      if (basis === "user") return `your figure, set ${esc(leg.verified_at)}`;
+      if (basis === "estimate") {
+        return `default estimate, checked ${esc(leg.verified_at)}${leg.source_url ? `, <a href="${esc(leg.source_url)}" target="_blank" rel="noopener">basis</a>` : ""}`;
+      }
+      return `published rate, read ${esc(leg.verified_at)}`;
+    };
     const parts = [];
     parts.push(to
-      ? `to ${esc(company)} ${money(to.amount)} — ${to.basis === "user" ? `your figure, set ${esc(to.verified_at)}` : `published rate, read ${esc(to.verified_at)}`}`
+      ? `to ${esc(company)} ${money(to.amount)} — ${describe(to)}`
       : `to ${esc(company)} not recorded — ${esc(company)} publishes no inbound rate because you ship it. Set yours with <code>scripts/set_grading_postage.py --company ${esc(company)} --to-grader &lt;amount&gt;</code>`);
     if (back) {
+      const basis = back.basis || back.source_kind || "estimate";
       const band = `${back.min_cards}-${back.max_cards === null ? "+" : back.max_cards} cards, up to ${back.max_insured_value === null ? "any declared value" : money(back.max_insured_value)} declared`;
-      const where = back.basis === "user"
-        ? `your figure, set ${esc(back.verified_at)}`
+      const where = basis === "user" || basis === "estimate"
+        ? describe(back)
         : `${esc(company)} return chart, ${band}, read ${esc(back.verified_at)}${back.source_url ? `, <a href="${esc(back.source_url)}" target="_blank" rel="noopener">page</a>` : ""}`;
       parts.push(`back ${money(back.amount)} — ${where}`);
     } else {
@@ -1554,7 +1569,7 @@ export function cardPage(card, { series, days }) {
                   ${lad.refusals.map((line) => `<p class="tiny">${esc(line)}</p>`).join("")}
                 </div>
               `).join("")}
-              ${grading.refusals.map((line) => `<p class="tiny" style="margin-top:10px">${esc(line)}. Import a fee schedule to draw this ladder.</p>`).join("")}
+              ${grading.refusals.map((line) => `<p class="tiny" style="margin-top:10px">${esc(line)}.</p>`).join("")}
               ${grading.assumptions ? `<p class="tiny" style="margin-top:10px">Selling is assumed to cost ${(grading.assumptions.sell_fee_pct * 100).toFixed(2)}% + ${money(grading.assumptions.sell_fee_fixed)} and ${money(grading.assumptions.ship_graded)} postage on a slab (${money(grading.assumptions.ship_raw)} on a raw card). Upcharge risk, insurance and grade odds are not modelled here.</p>` : ""}
             ` : `
               ${quoteRefusal ? "" : `<p class="tiny" style="margin-top:10px">No graded sale or guide value is stored for this card yet, so there is nothing to set beside that raw price. Run <code>scripts/fetch_graded_quotes.py</code> to read the grade values, or import a CSV of sold slabs you own; nothing is estimated in the meantime.</p>`}

@@ -280,7 +280,7 @@ def test_a_grade_9_guide_over_100x_raw_is_left_out_as_implausible(conn):
     assert candy not in keys and over not in keys
 
 
-def test_missing_outbound_postage_is_flagged_and_setting_it_lowers_profit(conn):
+def test_outbound_postage_defaults_and_setting_it_overrides_the_estimate(conn):
     add_fee(conn)
     add_postage(conn, "from_grader", 19.99, source_kind="published", max_insured=None)
     add_set_rate(conn, 0.25)
@@ -290,23 +290,25 @@ def test_missing_outbound_postage_is_flagged_and_setting_it_lowers_profit(conn):
 
     before = queries.grading_rank(conn)
 
-    assert before["postage"]["to_grader"] is None
-    assert before["rule"]["postage_missing"] is True
+    assert before["postage"]["to_grader"]["amount"] == 9.50
+    assert before["postage"]["to_grader"]["source_kind"] == "estimate"
+    assert before["rule"]["postage_missing"] is False
     row = before["results"][0]
-    assert row["plan"]["postage_missing"] == ["to_grader"]
-    assert row["plan"]["ship_out"] is None
-    assert row["expected_profit"] == expected_profit_for(20.0, 320.0, 100.0, 0.25, ship_out=0.0)
-    assert any("outbound postage is not set" in note for note in row["plan"]["notes"])
+    assert row["plan"]["postage_missing"] == []
+    assert row["plan"]["ship_out"] == 9.50
+    assert row["expected_profit"] == expected_profit_for(20.0, 320.0, 100.0, 0.25, ship_out=9.50)
+    assert not any("outbound postage is not set" in note for note in row["plan"]["notes"])
 
-    add_postage(conn, "to_grader", 9.50)
+    add_postage(conn, "to_grader", 14.0)
     after = queries.grading_rank(conn)
 
     assert after["rule"]["postage_missing"] is False
-    assert after["postage"]["to_grader"]["amount"] == 9.50
+    assert after["postage"]["to_grader"]["amount"] == 14.0
+    assert after["postage"]["to_grader"]["source_kind"] == "user"
     updated = after["results"][0]
     assert updated["plan"]["postage_missing"] == []
-    assert updated["plan"]["ship_out"] == 9.50
-    assert updated["expected_profit"] == round(row["expected_profit"] - 9.50, 2)
+    assert updated["plan"]["ship_out"] == 14.0
+    assert updated["expected_profit"] == round(row["expected_profit"] - 4.5, 2)
 
 
 def test_the_fee_tier_follows_the_grade_10_value(conn):

@@ -352,7 +352,7 @@ def build_base_data(conn: sqlite3.Connection) -> None:
         for row in conn.execute("SELECT * FROM card_pop")
     }
     specs = {str(row["card_key"]): dict(row) for row in conn.execute("SELECT * FROM card_spec")}
-    postage = grading_postage.rows_for(conn)
+    postage = grading_postage.planning_rows(conn)
     meta = {
         "generated_at": date.today().isoformat(),
         "status": {"db": "ok", **queries.status_snapshot(conn)},
@@ -424,7 +424,7 @@ def init_worker() -> None:
         for row in conn.execute(queries.GRADING_FEES)
         if str(row["company"]) == "PSA"
     ]
-    psa_postage = grading_postage.rows_for(conn).get("PSA") or {}
+    psa_postage = grading_postage.planning_rows(conn).get("PSA") or {}
     meta_card = {
         str(row["card_key"]): {
             "metadata_fetched_at": row["updated_at"],

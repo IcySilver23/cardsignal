@@ -350,3 +350,19 @@ def test_a_tier_with_no_recorded_minimum_is_still_usable():
     ]
 
     assert economics.pick_tier(rows, sales=[])["tier"] == "Bulk"
+
+
+def test_a_sold_out_tier_is_skipped_and_a_value_above_every_cap_takes_the_highest_cap():
+    rows = [
+        {"tier": "Base", "fee": 14.95, "max_declared_value": 500, "available": 0},
+        {"tier": "Express", "fee": 79.95, "max_declared_value": 2500, "available": 1},
+        {"tier": "WalkThrough", "fee": 300.00, "max_declared_value": 100000, "available": 1},
+    ]
+
+    assert economics.pick_tier(rows, sales=[{"price": 500.0}])["tier"] == "Express"
+
+    capped = [
+        {"tier": "Economy", "fee": 20.00, "max_declared_value": 1000, "available": 1},
+        {"tier": "WalkThrough", "fee": 300.00, "max_declared_value": 100000, "available": 1},
+    ]
+    assert economics.pick_tier(capped, sales=[{"price": 120000.0}])["tier"] == "WalkThrough"

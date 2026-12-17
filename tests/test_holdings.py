@@ -607,10 +607,10 @@ def test_the_plan_refuses_a_1st_edition_price_below_its_unlimited_copy(client, c
     assert "$961.06" in card["raw_refusal"]
 
 
-def test_the_page_sets_the_postage_and_the_plan_then_includes_it(client, conn) -> None:
-    # The outbound leg is the one figure no source publishes, so the page writes it. Until
-    # then the plan says it leaves the leg out, and the flag says the same in a form a page
-    # can read without matching text.
+def test_postage_defaults_automatically_and_a_saved_figure_overrides_it(client, conn) -> None:
+    # Adding a card needs no postage setup: outbound starts at the automatic estimate and
+    # the return leg at its labelled estimate when no chart covers the value. A saved
+    # figure still wins and the plan then uses it.
     key = add_card(conn, price=100.0)
     add_rate(conn)
     add_fee(conn)
@@ -619,33 +619,32 @@ def test_the_page_sets_the_postage_and_the_plan_then_includes_it(client, conn) -
     client.post("/api/v1/holdings", json={"card_key": key})
 
     before = client.get("/api/v1/holdings").json()
-    assert before["postage"]["to_grader"] is None
+    assert before["postage"]["to_grader"]["amount"] == 9.5
+    assert before["postage"]["to_grader"]["source_kind"] == "estimate"
     plan = before["results"][0]["plan"]
-    assert "to_grader" in plan["postage_missing"]
-    assert plan["ship_out"] is None
-    assert any("outbound postage is not set" in note for note in plan["notes"])
-    cost_without = plan["cost"]
+    assert plan["postage_missing"] == []
+    assert plan["ship_out"] == 9.5
+    assert plan["ship_return"] == 24.99
+    assert not any("outbound postage is not set" in note for note in plan["notes"])
+    cost_before = plan["cost"]
 
-    saved = client.post("/api/v1/grading/postage", json={"company": "PSA", "to_grader": 9.5})
+    saved = client.post("/api/v1/grading/postage", json={"company": "PSA", "to_grader": 14.0})
     assert saved.status_code == 200
-    assert saved.json()["to_grader"]["amount"] == 9.5
+    assert saved.json()["to_grader"]["amount"] == 14.0
     assert saved.json()["to_grader"]["source_kind"] == "user"
 
     after = client.get("/api/v1/holdings").json()
-    assert after["postage"]["to_grader"]["amount"] == 9.5
+    assert after["postage"]["to_grader"]["amount"] == 14.0
     plan = after["results"][0]["plan"]
-    assert "to_grader" not in plan["postage_missing"]
-    assert plan["ship_out"] == 9.5
-    assert plan["cost"] == round(cost_without + 9.5, 2)
-    # The cost is its parts, so a cost cell can print them and add up. A leg that is not
-    # set is the missing side, and the plan names it instead of charging zero silently.
+    assert plan["postage_missing"] == []
+    assert plan["ship_out"] == 14.0
+    assert plan["cost"] == round(cost_before + 4.5, 2)
     parts = [plan["fee"], plan["ship_out"], plan["ship_return"], plan["supplies"]]
-    assert plan["postage_missing"] == ["from_grader"]
     assert round(sum(part for part in parts if part is not None), 2) == plan["cost"]
-    assert not any("outbound postage is not set" in note for note in plan["notes"])
 
     card = client.get(f"/api/v1/cards/{key}").json()
-    assert card["postage"]["to_grader"]["amount"] == 9.5
+    assert card["postage"]["to_grader"]["amount"] == 14.0
+    assert card["postage"]["to_grader"]["source_kind"] == "user"
 
 
 def test_a_postage_save_with_no_amount_is_refused(client) -> None:
@@ -663,7 +662,9 @@ def test_a_postage_figure_that_is_not_a_real_number_is_refused(client, conn) -> 
         )
         assert response.status_code == 400
         assert "real amount" in response.json()["detail"]
-    assert client.get("/api/v1/grading/postage").json()["to_grader"] is None
+    state = client.get("/api/v1/grading/postage").json()
+    assert state["to_grader"]["amount"] == 9.5
+    assert state["to_grader"]["source_kind"] == "estimate"
     assert conn.execute("SELECT COUNT(*) FROM grading_postage").fetchone()[0] == 0
 
 
