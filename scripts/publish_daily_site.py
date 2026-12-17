@@ -62,6 +62,9 @@ TOP_FILES = (
 )
 SHARDS = 128
 STUCK_AFTER = timedelta(hours=2)
+# Keep child console programs (the snapshot builder, git credential lookup)
+# from opening a window when the scheduled task runs under pythonw.exe.
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 log = logging.getLogger("cardsignal.publish")
 
@@ -72,11 +75,13 @@ def configure_logging() -> None:
     formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
     file_handler = logging.FileHandler(LOG_PATH, encoding="utf-8")
     file_handler.setFormatter(formatter)
-    stream_handler = logging.StreamHandler(sys.stdout)
-    stream_handler.setFormatter(formatter)
     log.handlers.clear()
     log.addHandler(file_handler)
-    log.addHandler(stream_handler)
+    # pythonw.exe (the Task Scheduler launcher) has no console streams.
+    if sys.stdout is not None:
+        stream_handler = logging.StreamHandler(sys.stdout)
+        stream_handler.setFormatter(formatter)
+        log.addHandler(stream_handler)
 
 
 def parse_ts(text: str) -> datetime:
@@ -226,6 +231,7 @@ def build_snapshot(workers: int) -> None:
         encoding="utf-8",
         errors="replace",
         env=env,
+        creationflags=CREATE_NO_WINDOW,
     )
     assert proc.stdout is not None
     for line in proc.stdout:
@@ -276,6 +282,7 @@ def github_token() -> str:
             cwd=ROOT,
             env=env,
             timeout=60,
+            creationflags=CREATE_NO_WINDOW,
         )
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(f"could not read GitHub credentials from git: {exc}") from exc

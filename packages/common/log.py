@@ -26,9 +26,11 @@ def get_logger(name: str, *, log_file: str | None = None) -> logging.Logger:
     # from a crawl read hours older than it was.
     formatter.converter = time.gmtime
 
-    stream = logging.StreamHandler(sys.stderr)
-    stream.setFormatter(formatter)
-    logger.addHandler(stream)
+    # pythonw.exe (the Task Scheduler launcher) has no console streams.
+    if sys.stderr is not None:
+        stream = logging.StreamHandler(sys.stderr)
+        stream.setFormatter(formatter)
+        logger.addHandler(stream)
 
     try:
         config.LOG_DIR.mkdir(parents=True, exist_ok=True)

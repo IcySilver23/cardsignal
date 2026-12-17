@@ -12,7 +12,10 @@
 # Note: `schtasks /Create /TR "<path with spaces>"` silently splits the path at the
 # first space, storing Command="C:\...\my" Arguments="games\...\run_due_jobs.cmd"
 # and failing with 0x80070002. This script therefore uses Register-ScheduledTask
-# with an explicit cmd.exe action, which handles quoting correctly.
+# with an explicit interpreter action, which handles quoting correctly.
+#
+# Both tasks use pythonw.exe (the windowless launcher): python.exe is a console
+# program, so Task Scheduler opened a Command Prompt window on every run.
 
 $ErrorActionPreference = "Stop"
 
@@ -23,8 +26,8 @@ $taskName = "CardSignal-Capture"
 
 if (-not (Test-Path $wrapper)) { throw "wrapper not found: $wrapper" }
 
-$python = Join-Path $root ".venv\Scripts\python.exe"
-if (-not (Test-Path $python)) { throw "venv interpreter not found: $python" }
+$python = Join-Path $root ".venv\Scripts\pythonw.exe"
+if (-not (Test-Path $python)) { throw "venv windowless interpreter not found: $python" }
 
 Write-Host "Registering task '$taskName'"
 Write-Host "  root  : $root"
