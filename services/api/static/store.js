@@ -263,8 +263,24 @@ export function art(card, large = false) {
   return (large ? card.image_url_large : card.image_url) || card.image_url || card.image_url_large || "";
 }
 
+const VARIANT_LABELS = {
+  normal: "Normal",
+  holofoil: "Holo",
+  reverse_holofoil: "Reverse Holo",
+  first_edition_normal: "1st Edition",
+  first_edition_holofoil: "1st Edition Holo",
+};
+
+export function variantLabel(variant) {
+  const value = String(variant || "").toLowerCase();
+  if (!value) return "";
+  if (VARIANT_LABELS[value]) return VARIANT_LABELS[value];
+  return value.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 export function setLine(card) {
-  return `${card.set_name || card.set_id} · ${card.local_id}${card.rarity ? ` · ${card.rarity}` : ""}`;
+  const variant = card.variant && card.variant !== "normal" ? ` · ${variantLabel(card.variant)}` : "";
+  return `${card.set_name || card.set_id} · ${card.local_id}${card.rarity ? ` · ${card.rarity}` : ""}${variant}`;
 }
 
 // ── observed numbers ────────────────────────────────────────────────────────

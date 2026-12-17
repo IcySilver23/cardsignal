@@ -50,7 +50,7 @@ SELECT c.card_key, c.name, c.set_id, s.name AS set_name, c.local_id, s.printed_t
 
 CARD = """
 SELECT c.card_key, c.name, c.set_id, s.name AS set_name, s.release_date,
-       c.local_id, c.variant, c.rarity, c.illustrator, c.supertype,
+       c.lang, c.local_id, c.variant, c.rarity, c.illustrator, c.supertype,
        c.subtypes, c.national_pokedex_numbers, c.regulation_mark,
        c.image_url, c.image_url_large,
        -- The importer stamps updated_at as it writes each card from the API payload,
@@ -59,6 +59,18 @@ SELECT c.card_key, c.name, c.set_id, s.name AS set_name, s.release_date,
   FROM card c
   LEFT JOIN card_set s ON s.set_id = c.set_id AND s.lang = c.lang
  WHERE c.card_key = ?
+"""
+
+# Every printing of the same card in one set: normal, reverse holo, holo and the
+# 1st edition printings. Each row is a separate card with its own price, so the card
+# page can list them side by side instead of hiding the other printings on other keys.
+CARD_VARIANTS = """
+SELECT c.card_key, c.name, c.set_id, c.lang, s.name AS set_name, c.local_id,
+       s.printed_total, c.variant, c.rarity, c.image_url, c.image_url_large
+  FROM card c
+  LEFT JOIN card_set s ON s.set_id = c.set_id AND s.lang = c.lang
+ WHERE c.set_id = ? AND c.local_id = ? AND c.lang = ?
+ ORDER BY c.variant
 """
 
 # `printing` stays: one card can carry the same source and kind for normal and
@@ -1191,6 +1203,32 @@ def gem_rate_for(conn: sqlite3.Connection, set_id: str | None) -> dict[str, Any]
     return dict(row) if row else None
 
 
+def card_variants(conn: sqlite3.Connection, card: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every printing of the card with the price each one shows on its own page."""
+    rows = [
+        dict(row)
+        for row in conn.execute(
+            CARD_VARIANTS, (card["set_id"], card["local_id"], card.get("lang") or "en")
+        )
+    ]
+    if not rows:
+        return []
+    keys = [row["card_key"] for row in rows]
+    prices = headline_prices(conn, keys)
+    marks = ", ".join("?" * len(keys))
+    owned = {
+        row[0]
+        for row in conn.execute(
+            f"SELECT card_key FROM holding WHERE card_key IN ({marks})", keys
+        )
+    }
+    for row in rows:
+        row.update(NO_HEADLINE)
+        row.update(prices.get(row["card_key"], {}))
+        row["owned"] = row["card_key"] in owned
+    return rows
+
+
 def card_detail(conn: sqlite3.Connection, card_key: str) -> dict[str, Any] | None:
     """One card with its set and whatever prices are attached to it."""
     row = conn.execute(CARD, (card_key,)).fetchone()
@@ -1202,6 +1240,7 @@ def card_detail(conn: sqlite3.Connection, card_key: str) -> dict[str, Any] | Non
         **NO_HEADLINE,
     }
     card.update(headline_prices(conn, [card_key]).get(card_key, NO_HEADLINE))
+    card["variants"] = card_variants(conn, card)
     card["signals"] = _signals(conn, card.get("headline_product_id"))
     card["graded"] = graded_sales(conn, card_key)
     card["quotes"] = graded_quotes(conn, card_key)

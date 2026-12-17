@@ -3,8 +3,8 @@
 // One render path: a route resolves data through store.js, views.js returns HTML,
 // then the enhancers below attach behaviour. Nothing here writes to the database.
 
-import * as S from "./store.js?v=20261217";
-import * as V from "./views.js?v=20261217";
+import * as S from "./store.js?v=20261217c";
+import * as V from "./views.js?v=20261217c";
 
 const main = () => document.getElementById("main");
 
@@ -18,6 +18,9 @@ const state = {
   oppOrder: "change",
   oppOffset: 0,
   oppView: "grid",
+  collectionSort: "added",
+  collectionFilter: "all",
+  collectionView: "table",
   days: 0, // 0 = the whole archive; every range button sets its own value
 };
 
@@ -135,7 +138,11 @@ async function render() {
       const chance = arg && Number.isFinite(pct) && pct >= 1 && pct <= 99 ? pct / 100 : null;
       const data = await S.holdings(chance);
       remember(data.results || []);
-      main().innerHTML = V.collectionPage(data, chance);
+      main().innerHTML = V.collectionPage(data, chance, {
+        sort: state.collectionSort,
+        filter: state.collectionFilter,
+        view: state.collectionView,
+      });
     } else if (route === "trending") {
       main().innerHTML = V.notBuilt("Trending", "Attention is not ingested from any source, so there are no mentions to rank.", "What it needs: mentions from videos and posts, with the date each was seen.");
     } else if (route === "social") {
@@ -997,7 +1004,7 @@ function searchRender(rows, query) {
         <img src="${S.esc(card.image_url || "")}" alt="" loading="lazy">
         <span>
           <b>${S.esc(card.name)}</b>
-          <span>${S.esc(card.set_name || card.set_id)} · ${S.esc(card.local_id)}${card.printed_total ? `/${S.esc(card.printed_total)}` : ""}</span>
+          <span>${S.esc(card.set_name || card.set_id)} · ${S.esc(card.local_id)}${card.printed_total ? `/${S.esc(card.printed_total)}` : ""}${card.variant && card.variant !== "normal" ? ` · ${S.esc(S.variantLabel(card.variant))}` : ""}</span>
           ${card.observed_price ? `<span class="search-price">${S.fmt(card.observed_price, card.observed_currency)}${card.observed_measure === "guide" ? " · guide, ungraded" : ""}</span>` : ""}
         </span>
       </a>
@@ -1148,6 +1155,20 @@ document.addEventListener("click", (event) => {
     return;
   }
 
+  const collectionFilter = event.target.closest("[data-collection-filter]");
+  if (collectionFilter) {
+    state.collectionFilter = collectionFilter.dataset.collectionFilter;
+    render();
+    return;
+  }
+
+  const collectionView = event.target.closest("[data-collection-view]");
+  if (collectionView) {
+    state.collectionView = collectionView.dataset.collectionView === "cards" ? "cards" : "table";
+    render();
+    return;
+  }
+
   const view = event.target.closest("[data-view]");
   if (view) {
     state.oppView = view.dataset.view;
@@ -1181,6 +1202,10 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("change", (event) => {
+  if (event.target.id === "collection-sort") {
+    state.collectionSort = event.target.value;
+    render();
+  }
   if (event.target.id === "cat-order") {
     state.oppOrder = event.target.value;
     state.oppOffset = 0;

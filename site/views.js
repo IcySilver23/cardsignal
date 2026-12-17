@@ -2,7 +2,7 @@
 // routing and behaviour. Every number below is a catalogue field, an observed price,
 // or arithmetic on observed prices. Where there is no observation the page says so.
 
-import * as S from "./store.js?v=20261217";
+import * as S from "./store.js?v=20261217c";
 
 const { esc, money, moneyIn, pct, num, compact } = S;
 
@@ -10,6 +10,9 @@ let uid = 0;
 
 const heart = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.2-4.4-7.2-9.4A4.1 4.1 0 0 1 12 7.5a4.1 4.1 0 0 1 7.2 3.1C19.2 15.6 12 20 12 20Z"/></svg>`;
 const arrow = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
+const variantSuffix = (card) => (card?.variant && card.variant !== "normal"
+  ? ` · ${S.variantLabel(card.variant)}`
+  : "");
 
 function artwork(card, large = false, cls = "") {
   const src = S.art(card, large);
@@ -529,7 +532,7 @@ export function gradingRanking(data, days = 30) {
                     : "";
                   const profit = Number(plan.expected_profit ?? row.expected_profit ?? 0);
                   return `<tr data-href="#/card/${encodeURIComponent(row.card_key)}">
-                    <td><span class="name-cell">${artwork(row, false)}<span><b>${esc(row.name)}</b><span>${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}</span></span></span></td>
+                    <td><span class="name-cell">${artwork(row, false)}<span><b>${esc(row.name)}</b><span>${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}${variantSuffix(row)}</span></span></span></td>
                     <td class="num">${moneyIn(row.raw, "USD")}<br><span class="muted">${row.raw_basis === "guide_ungraded" ? `guide, ungraded · read ${esc(row.raw_on)}` : `${row.raw_on ? `observed ${esc(row.raw_on)}` : ""}${row.raw_age_days === null || row.raw_age_days === undefined ? "" : `, ${num(row.raw_age_days)} day${Number(row.raw_age_days) === 1 ? "" : "s"} before the guide read`}`}</span></td>
                     ${valueCell(plan.ten_value ?? row.psa10, plan.ten_source, plan.guide_ten, "PSA 10")}
                     ${valueCell(plan.nine_value, plan.nine_source, plan.guide_nine, "Grade 9")}
@@ -563,7 +566,7 @@ export function gradingRanking(data, days = 30) {
               </tr></thead>
               <tbody>
                 ${unranked.map((row) => `<tr data-href="#/card/${encodeURIComponent(row.card_key)}">
-                  <td><span class="name-cell">${artwork(row, false)}<span><b>${esc(row.name)}</b><span>${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}</span></span></span></td>
+                  <td><span class="name-cell">${artwork(row, false)}<span><b>${esc(row.name)}</b><span>${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}${variantSuffix(row)}</span></span></span></td>
                   <td class="num">${moneyIn(row.raw, "USD")}${row.raw_on ? `<br><span class="muted" style="font-size:11px">${row.raw_basis === "guide_ungraded" ? "guide, ungraded · read" : "observed"} ${esc(row.raw_on)}</span>` : ""}</td>
                   <td class="num">${moneyIn(row.psa10, "USD")}${row.quote_on ? `<br><span class="muted" style="font-size:11px">guide, read ${esc(row.quote_on)}</span>` : ""}</td>
                   <td class="num">${row.gap_pct === null || row.gap_pct === undefined ? "—" : `${Number(row.gap_pct).toFixed(0)}%`}</td>
@@ -625,8 +628,120 @@ function postageBox(company, leg, where, missing) {
     </div>`;
 }
 
-export function collectionPage(data, chance = null) {
-  const rows = data?.results || [];
+const COLLECTION_SORTS = [
+  ["added", "Recently added"],
+  ["name", "Name (A–Z)"],
+  ["raw_desc", "Raw value: high to low"],
+  ["raw_asc", "Raw value: low to high"],
+  ["profit_desc", "Expected profit: high to low"],
+  ["profit_asc", "Expected profit: low to high"],
+  ["chance_desc", "Chance of 10: high to low"],
+  ["ten_desc", "PSA 10 value: high to low"],
+  ["cost_asc", "Cost to grade: low to high"],
+  ["breakeven_asc", "Easiest to break even"],
+  ["verdict", "Verdict: Grade it first"],
+];
+
+const COLLECTION_FILTERS = [
+  ["all", "All"],
+  ["grade", "Grade it"],
+  ["sell_raw", "Sell raw"],
+  ["close_call", "Close call"],
+  ["no_data", "No data"],
+];
+
+const COLLECTION_VERDICT_ORDER = { grade: 0, close_call: 1, sell_raw: 2, no_data: 3 };
+
+const collectionNumber = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+const compareCollectionNumbers = (a, b, direction = 1) => {
+  if (a === null && b === null) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return (a - b) * direction;
+};
+
+const collectionRate = (row) => collectionNumber(row.chance?.rate ?? row.plan?.chance_of_ten);
+
+const collectionVerdict = (row) => {
+  const key = row.plan?.verdict;
+  return VERDICTS[key] ? key : "no_data";
+};
+
+const collectionSortRows = (rows, sort) => {
+  const indexed = rows.map((row, index) => ({ row, index }));
+  const byNumber = (selector, direction) => (a, b) =>
+    compareCollectionNumbers(selector(a.row), selector(b.row), direction);
+  let compare = null;
+  if (sort === "name") {
+    compare = (a, b) => String(a.row.name || "").localeCompare(String(b.row.name || ""), undefined, { sensitivity: "base" })
+      || String(a.row.set_name || a.row.set_id || "").localeCompare(String(b.row.set_name || b.row.set_id || ""), undefined, { sensitivity: "base" })
+      || String(a.row.local_id || "").localeCompare(String(b.row.local_id || ""), undefined, { numeric: true });
+  } else if (sort === "raw_desc") compare = byNumber((row) => collectionNumber(row.raw), -1);
+  else if (sort === "raw_asc") compare = byNumber((row) => collectionNumber(row.raw), 1);
+  else if (sort === "profit_desc") compare = byNumber((row) => collectionNumber(row.plan?.expected_profit), -1);
+  else if (sort === "profit_asc") compare = byNumber((row) => collectionNumber(row.plan?.expected_profit), 1);
+  else if (sort === "chance_desc") compare = byNumber(collectionRate, -1);
+  else if (sort === "ten_desc") compare = byNumber((row) => collectionNumber(row.plan?.ten_value), -1);
+  else if (sort === "cost_asc") compare = byNumber((row) => collectionNumber(row.plan?.cost), 1);
+  else if (sort === "breakeven_asc") compare = byNumber((row) => collectionNumber(row.plan?.break_even_grade), 1);
+  else if (sort === "verdict") {
+    compare = (a, b) => (COLLECTION_VERDICT_ORDER[collectionVerdict(a.row)] - COLLECTION_VERDICT_ORDER[collectionVerdict(b.row)])
+      || compareCollectionNumbers(collectionNumber(a.row.plan?.expected_profit), collectionNumber(b.row.plan?.expected_profit), -1);
+  }
+  if (!compare) return rows.slice();
+  return indexed.sort((a, b) => compare(a, b) || a.index - b.index).map((item) => item.row);
+};
+
+function collectionCard(row) {
+  const plan = row.plan || {};
+  const verdict = VERDICTS[collectionVerdict(row)];
+  const ch = row.chance || {};
+  const chRate = ch.rate ?? plan.chance_of_ten ?? null;
+  const href = `#/card/${encodeURIComponent(row.card_key)}`;
+  const hasProfit = plan.expected_profit !== null && plan.expected_profit !== undefined;
+  const profit = hasProfit
+    ? `${plan.expected_profit >= 0 ? "+" : "−"}${money(Math.abs(plan.expected_profit))}`
+    : "—";
+  const profitCls = hasProfit ? (plan.expected_profit >= 0 ? "pos" : "neg") : "";
+  const breakEven = plan.break_even_grade === null || plan.break_even_grade === undefined
+    ? "none"
+    : `Grade ${num(plan.break_even_grade)}`;
+  return `<article class="collection-card">
+    <div class="collection-card__art">
+      ${artwork(row, false)}
+      <a class="ct__hit" href="${href}" aria-label="Open ${esc(row.name)}"></a>
+      <span class="collection-card__verdict ${verdict.cls}"><b>${verdict.label}</b></span>
+    </div>
+    <div class="collection-card__body">
+      <a class="collection-card__name" href="${href}">${esc(row.name)}</a>
+      <span class="collection-card__meta">${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}${variantSuffix(row)}</span>
+    </div>
+    <dl class="collection-card__stats">
+      <div><dt>Raw</dt><dd>${money(row.raw)}</dd></div>
+      <div><dt>PSA 10</dt><dd>${money(plan.ten_value)}</dd></div>
+      <div><dt>Chance of 10</dt><dd>${chRate === null || chRate === undefined ? "—" : `${(Number(chRate) * 100).toFixed(1)}%`}</dd></div>
+      <div><dt>Cost to grade</dt><dd>${money(plan.cost)}</dd></div>
+      <div><dt>Expected profit</dt><dd class="${profitCls}">${profit}</dd></div>
+      <div><dt>Break-even</dt><dd>${breakEven}</dd></div>
+    </dl>
+    <button class="chip collection-card__remove" type="button" data-own="${esc(row.card_key)}" data-owned="1" data-name="${esc(row.name)}" aria-label="Remove ${esc(row.name)} from my cards">Remove</button>
+  </article>`;
+}
+
+export function collectionPage(data, chance = null, view = {}) {
+  const allRows = data?.results || [];
+  const sort = COLLECTION_SORTS.some(([id]) => id === view.sort) ? view.sort : "added";
+  const filter = COLLECTION_FILTERS.some(([id]) => id === view.filter) ? view.filter : "all";
+  const layout = view.view === "cards" ? "cards" : "table";
+  const rows = collectionSortRows(
+    filter === "all" ? allRows : allRows.filter((row) => collectionVerdict(row) === filter),
+    sort,
+  );
   const totals = data?.totals || {};
   // null = every row uses the observed rate of its own set; a number = the owner's figure
   // for every row. The two are different claims, so the page names which one it is using.
@@ -635,13 +750,15 @@ export function collectionPage(data, chance = null) {
     : Math.round(Number(data?.chance_of_ten ?? chance) * 100);
   const chancePct = overridePct;
   const CHOICES = [10, 20, 30, 40, 50];
-  const observed = rows.filter((row) => row.chance?.basis === "set").length;
-  const own = rows.filter((row) => row.chance?.basis === "card").length;
-  const assumed = rows.filter((row) => row.chance?.basis === "assumption").length;
-  const dated = rows.map((row) => row.chance?.observed_on).filter(Boolean).sort().pop();
-  const missingPostage = rows.some((row) =>
+  const observed = allRows.filter((row) => row.chance?.basis === "set").length;
+  const own = allRows.filter((row) => row.chance?.basis === "card").length;
+  const assumed = allRows.filter((row) => row.chance?.basis === "assumption").length;
+  const dated = allRows.map((row) => row.chance?.observed_on).filter(Boolean).sort().pop();
+  const missingPostage = allRows.some((row) =>
     (row.plan?.postage_missing || []).includes("to_grader"),
   );
+  const filterLabel = (COLLECTION_FILTERS.find(([id]) => id === filter) || COLLECTION_FILTERS[0])[1];
+  const sortLabel = (COLLECTION_SORTS.find(([id]) => id === sort) || COLLECTION_SORTS[0])[1];
   return `
   <div class="page">
     <div class="wrap page-head">
@@ -649,10 +766,11 @@ export function collectionPage(data, chance = null) {
       <h1 class="page-title">My cards.</h1>
       <p class="page-sub">Cards you own, with a grading plan for each. Press <b>Add cards</b> to search and add one.</p>
       <div class="page-meta">
-        <span class="chip">${num(data?.total ?? rows.length)} card${(data?.total ?? rows.length) === 1 ? "" : "s"}</span>
+        <span class="chip">${num(data?.total ?? allRows.length)} card${(data?.total ?? allRows.length) === 1 ? "" : "s"}</span>
         <span class="chip">Raw value ${money(totals.raw)}</span>
         <span class="chip">Expected profit after grading ${Number(totals.expected_profit || 0) < 0 ? "−" : ""}${money(Math.abs(Number(totals.expected_profit || 0)))}</span>
         <span class="demo-note">Saved in this browser · download a backup file</span>
+        <span class="demo-note" aria-live="polite">Showing ${num(rows.length)} of ${num(allRows.length)} · ${esc(filterLabel)} · sorted by ${esc(sortLabel)}</span>
       </div>
     </div>
 
@@ -673,9 +791,32 @@ export function collectionPage(data, chance = null) {
         </div>
       </div>
 
+      <div class="toolbar collection-toolbar">
+        <div class="toolbar__group" role="group" aria-label="Filter my cards">
+          <span class="tiny" style="align-self:center;margin-right:4px">Show</span>
+          ${COLLECTION_FILTERS.map(([id, label]) => {
+            const count = id === "all" ? allRows.length : Number(totals[id] || 0);
+            return `<button class="chip ${filter === id ? "is-on" : ""}" type="button" data-collection-filter="${id}" aria-pressed="${filter === id}">${label} · ${num(count)}</button>`;
+          }).join("")}
+        </div>
+        <div class="toolbar__group">
+          <span class="chip">
+            <select id="collection-sort" aria-label="Sort my cards">
+              ${COLLECTION_SORTS.map(([id, label]) => `<option value="${id}" ${sort === id ? "selected" : ""}>${label}</option>`).join("")}
+            </select>
+          </span>
+          <span class="view-toggle" role="group" aria-label="My cards view">
+            <button type="button" data-collection-view="table" class="${layout === "table" ? "is-on" : ""}" aria-pressed="${layout === "table"}">Table</button>
+            <button type="button" data-collection-view="cards" class="${layout === "cards" ? "is-on" : ""}" aria-pressed="${layout === "cards"}">Cards</button>
+          </span>
+        </div>
+      </div>
+
       <div class="panel">
         ${postageBox(data?.postage?.company || "PSA", data?.postage?.to_grader || null, "collection", missingPostage)}
-        ${rows.length ? `
+        ${allRows.length ? (
+          rows.length ? `
+          ${layout === "cards" ? `<div class="collection-grid">${rows.map(collectionCard).join("")}</div>` : `
           <div class="rtable-wrap">
             <table class="rtable">
               <thead><tr>
@@ -701,7 +842,7 @@ export function collectionPage(data, chance = null) {
                   const chRate = ch.rate ?? plan.chance_of_ten ?? null;
                   const chLabel = ch.basis === "yours" ? "your figure" : ch.basis === "card" ? "card rate" : ch.basis === "set" ? "set rate" : "assumed";
                   return `<tr>
-                    <td><span class="name-cell">${artwork(row, false)}<span><a href="#/card/${encodeURIComponent(row.card_key)}"><b>${esc(row.name)}</b></a><span>${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}</span></span></span></td>
+                    <td><span class="name-cell">${artwork(row, false)}<span><a href="#/card/${encodeURIComponent(row.card_key)}"><b>${esc(row.name)}</b></a><span>${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}${variantSuffix(row)}</span></span></span></td>
                     <td class="num">${money(row.raw)}${row.raw_guide ? `<br><span class="muted" style="font-size:11px">guide, ungraded · read ${esc(row.raw_guide.observed_on)}</span>` : ""}</td>
                     ${valueCell(plan.ten_value, plan.ten_source, plan.guide_ten, "PSA 10")}
                     ${valueCell(plan.nine_value, plan.nine_source, plan.guide_nine, "Grade 9")}
@@ -717,12 +858,12 @@ export function collectionPage(data, chance = null) {
                 }).join(" ")}
               </tbody>
             </table>
-          </div>
+          </div>`}
           <details class="note-fold" style="margin-top:12px"><summary>How chance and profit are worked out</summary><div class="note-fold__body"><p class="tiny" style="margin:0"><b>Where the chance of a 10 comes from.</b> ${overridePct === null
-            ? `Each row uses the card's own PSA 10 rate when its population has been read: the card's 10 count over every copy of that card PSA graded (PSA's report, through CompsAPI). Otherwise it uses its set's share: the set's PSA 10 count over every copy PSA graded${dated ? `, counts as of ${esc(dated)}` : ""} (published by CardTrack under CC-BY 4.0). ${own} of ${rows.length} row${rows.length === 1 ? " uses" : "s use"} the card's own rate, ${observed} ${observed === 1 ? "uses" : "use"} the set's${assumed ? `, and ${assumed} use 30% because no rate is stored, which the row says` : ""}. Either share describes the copies people sent in, not the odds that one copy grades 10.`
+            ? `Each row uses the card's own PSA 10 rate when its population has been read: the card's 10 count over every copy of that card PSA graded (PSA's report, through CompsAPI). Otherwise it uses its set's share: the set's PSA 10 count over every copy PSA graded${dated ? `, counts as of ${esc(dated)}` : ""} (published by CardTrack under CC-BY 4.0). ${own} of ${allRows.length} row${allRows.length === 1 ? " uses" : "s use"} the card's own rate, ${observed} ${observed === 1 ? "uses" : "use"} the set's${assumed ? `, and ${assumed} use 30% because no rate is stored, which the row says` : ""}. Either share describes the copies people sent in, not the odds that one copy grades 10.`
             : `Every row is valued at <b>${overridePct}%</b>, your own figure, instead of the observed rate.`}
-            A <b>sale</b> value is the median of the stored PSA sales of that card in that grade (USD only, from CompsAPI's eBay sold listings); the row shows how many sales and which days they sold. The guide value is PriceCharting's published figure and is printed beside a sale value when one is used. Expected proceeds are the chance times the grade-10 value plus the rest times the grade-9 value, each after the sale fee (${(Number(data?.assumptions?.sell_fee_pct || 0.1325) * 100).toFixed(2)}% + ${money(data?.assumptions?.sell_fee_fixed)}) and ${money(data?.assumptions?.ship_graded)} postage on a slab. Grading costs the PSA fee, postage both ways (published rates or a clearly labelled default estimate) and ${money(data?.assumptions?.supplies)} supplies. <b>Grade it</b> means the expected profit over selling raw is at least ${money(plan_margin(rows))}; <b>Sell it raw</b> means it is below zero; anything between is a <b>close call</b>. The break-even is the lowest grade whose value pays the cost and beats the raw sale.</p></div></details>
-        ` : `
+            A <b>sale</b> value is the median of the stored PSA sales of that card in that grade (USD only, from CompsAPI's eBay sold listings); the row shows how many sales and which days they sold. The guide value is PriceCharting's published figure and is printed beside a sale value when one is used. Expected proceeds are the chance times the grade-10 value plus the rest times the grade-9 value, each after the sale fee (${(Number(data?.assumptions?.sell_fee_pct || 0.1325) * 100).toFixed(2)}% + ${money(data?.assumptions?.sell_fee_fixed)}) and ${money(data?.assumptions?.ship_graded)} postage on a slab. Grading costs the PSA fee, postage both ways (published rates or a clearly labelled default estimate) and ${money(data?.assumptions?.supplies)} supplies. <b>Grade it</b> means the expected profit over selling raw is at least ${money(plan_margin(allRows))}; <b>Sell it raw</b> means it is below zero; anything between is a <b>close call</b>. The break-even is the lowest grade whose value pays the cost and beats the raw sale.          </p></div></details>
+        ` : `<p class="empty">No card matches this filter. <button class="btn btn--ghost btn--sm" type="button" data-collection-filter="all">Show all cards</button></p>`) : `
           <p class="empty">No card is yours yet. Press <b>Add cards</b> to find one.</p>
         `}
       </div>
@@ -885,7 +1026,7 @@ export function buyList(data, budget = 100) {
               </tr></thead>
               <tbody>
                 ${rows.map((row) => `<tr data-href="#/card/${encodeURIComponent(row.card_key)}">
-                  <td><span class="name-cell">${artwork(row, false)}<span><b>${esc(row.name)}</b><span>${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}</span></span></span></td>
+                  <td><span class="name-cell">${artwork(row, false)}<span><b>${esc(row.name)}</b><span>${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}${variantSuffix(row)}</span></span></span></td>
                   <td class="num">${money(row.price)}</td>
                   <td class="num neg">${pct(row.change_90)}<br><span class="muted" style="font-size:11px">${(() => {
                     const bl = row.baseline || {};
@@ -925,7 +1066,7 @@ function tableView(rows) {
       ${rows.map(({ card, m }) => {
         const forecast = forecastBadge(card);
         return `<tr data-href="#/card/${encodeURIComponent(card.card_key)}">
-        <td><span class="name-line"><span class="name-cell">${artwork(card, false)}<span><b>${esc(card.name)}</b><span>${esc(card.set_name || card.set_id)} · ${esc(card.local_id)}</span></span></span>${ownButton(card)}</span></td>
+        <td><span class="name-line"><span class="name-cell">${artwork(card, false)}<span><b>${esc(card.name)}</b><span>${esc(card.set_name || card.set_id)} · ${esc(card.local_id)}${variantSuffix(card)}</span></span></span>${ownButton(card)}</span></td>
         <td><span class="forecast-pill is-${forecast.tone}" title="${esc(forecast.detail)}">${esc(forecast.label)}</span></td>
         <td class="num">${m.priced ? `${moneyIn(m.price, m.currency)}${m.measure === "guide" ? ` <span class="muted">guide</span>` : m.currency !== "USD" ? ` <span class="muted">${esc(m.currency)}${m.measure === "trend" ? " trend" : ""}</span>` : ""}` : "—"}</td>
         <td class="num ${m.change30 === null ? "" : m.change30 >= 0 ? "pos" : "neg"}">${pct(m.change30)}</td>
@@ -1149,7 +1290,7 @@ export function forecastPage(report, list, direction = "rise") {
             const callChance = dir === "rise" ? riseChance : sinkChance;
             const tone = dir === "rise" ? "is-rise" : "is-sink";
             return `<tr data-href="#/card/${encodeURIComponent(row.card_key)}">
-              <td><span class="name-cell">${artwork(row, false)}<span><b>${esc(row.name)}</b><span>${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}</span></span></span></td>
+              <td><span class="name-cell">${artwork(row, false)}<span><b>${esc(row.name)}</b><span>${esc(row.set_name || row.set_id)} · ${esc(row.local_id)}${row.rarity ? ` · ${esc(row.rarity)}` : ""}${variantSuffix(row)}</span></span></span></td>
               <td class="num"><span class="chance-cell"><span class="chance-bar ${tone}"><i style="width:${callChance.toFixed(1)}%"></i></span><b>${callChance.toFixed(1)}%</b></span></td>
               <td class="num">${money(row.price)}<br><span class="muted" style="font-size:11px">${esc(row.asof || "—")}</span></td>
               ${changeCell(row.change_30)}
@@ -1210,6 +1351,11 @@ export function forecastPage(report, list, direction = "rise") {
 export function cardPage(card, { series, days }) {
   const basis = S.metrics(card);
   const v = S.verdict(card);
+  const variantOrder = { normal: 0, holofoil: 1, reverse_holofoil: 2, first_edition_normal: 3, first_edition_holofoil: 4 };
+  const variants = [...(card.variants || [])];
+  if (!variants.some((variant) => variant.card_key === card.card_key)) variants.push(card);
+  variants.sort((a, b) => (variantOrder[a.variant] ?? 9) - (variantOrder[b.variant] ?? 9)
+    || String(a.variant || "").localeCompare(String(b.variant || "")));
   // Two different questions: is there an observation to quote (one is enough), and are
   // there enough to draw a line (two is the minimum)?
   const points = series?.points || [];
@@ -1373,7 +1519,7 @@ export function cardPage(card, { series, days }) {
           <div class="detail-copy">
             <p class="eyebrow eyebrow--accent">${esc(v.label)} · ${real ? "observed series" : "no observed series"}</p>
             <h1 class="detail-name">${esc(card.name)}</h1>
-            <p class="detail-set">${esc(card.set_name || card.set_id)} · #${esc(card.local_id)}${card.rarity ? ` · ${esc(card.rarity)}` : ""}${card.illustrator ? ` · ${esc(card.illustrator)}` : ""}</p>
+            <p class="detail-set">${esc(card.set_name || card.set_id)} · #${esc(card.local_id)}${card.rarity ? ` · ${esc(card.rarity)}` : ""}${card.variant ? ` · ${esc(S.variantLabel(card.variant))}` : ""}${card.illustrator ? ` · ${esc(card.illustrator)}` : ""}</p>
             <div class="detail-price-row">
               <span class="detail-price">${moneyIn(m.price, m.currency)}</span>
               ${card.observed_measure === "guide" ? "" : `<span class="detail-chg ${chg30 >= 0 ? "pos" : "neg"}">${pct(chg30)} <span class="muted" style="font-size:12px">/ 30d</span></span>`}
@@ -1400,6 +1546,36 @@ export function cardPage(card, { series, days }) {
         </div>
       </div>
     </div>
+
+    ${variants.length > 1 ? `
+    <section class="section section--tight">
+      <div class="wrap">
+        <div class="panel reveal variant-panel">
+          <div class="panel__head"><h2 class="panel__title">Variants and prices</h2><span class="demo-note">${num(variants.length)} printings of this card</span></div>
+          <p class="tiny" style="margin-top:0">Each printing is a separate card with its own observed price. A guide value is marked, not a sale. Select a printing to open it.</p>
+          <div class="variant-grid">
+            ${variants.map((variant) => {
+              const current = variant.card_key === card.card_key;
+              const hasPrice = variant.observed_price !== null && variant.observed_price !== undefined;
+              const measure = variant.observed_measure === "guide"
+                ? ` <span class="muted" style="font-size:11px">guide</span>`
+                : variant.observed_measure === "trend"
+                  ? ` <span class="muted" style="font-size:11px">trend</span>`
+                  : "";
+              const change = variant.observed_change30 === null || variant.observed_change30 === undefined
+                ? ""
+                : ` · <span class="${Number(variant.observed_change30) >= 0 ? "pos" : "neg"}">${pct(variant.observed_change30)} 30d</span>`;
+              const when = variant.observed_date ? ` · ${esc(variant.observed_date)}` : "";
+              return `<a class="variant-option ${current ? "is-current" : ""}" href="#/card/${encodeURIComponent(variant.card_key)}"${current ? ' aria-current="page"' : ""}>
+                <span class="variant-option__head"><b>${esc(S.variantLabel(variant.variant) || "Printing")}</b>${current ? `<span class="chip variant-option__tag">Current</span>` : ""}</span>
+                <span class="variant-option__price">${hasPrice ? `${moneyIn(variant.observed_price, variant.observed_currency || "USD")}${measure}` : "—"}</span>
+                <span class="variant-option__meta">${hasPrice ? `Observed${when}${change}` : "No price observed yet"}</span>
+              </a>`;
+            }).join("")}
+          </div>
+        </div>
+      </div>
+    </section>` : ""}
 
     <section class="section section--tight">
       <div class="wrap">

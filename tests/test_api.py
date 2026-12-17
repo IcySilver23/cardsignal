@@ -101,6 +101,40 @@ def test_card_detail_carries_its_set_and_current_prices(conn):
     assert card["prices"] == []
 
 
+def test_card_detail_lists_each_variant_with_its_own_price(conn):
+    normal = add_card(conn, "Snivy", set_id="bw1", local_id="001", variant="normal")
+    reverse = add_card(conn, "Snivy", set_id="bw1", local_id="001", variant="reverse_holofoil")
+    add_card(conn, "Snivy", set_id="bw1", local_id="002", variant="normal")
+    for key, product_id, value in (
+        (normal, "tcgcsv_archive:9001:Normal", 0.36),
+        (reverse, "tcgcsv_archive:9002:Reverse Holofoil", 4.63),
+    ):
+        _, external_id, printing = product_id.split(":")
+        conn.execute(
+            """INSERT INTO market_product
+                 (product_id, source_id, external_id, card_key, mapping_status, product_type,
+                  printing, mapping_confidence, first_seen_at, last_seen_at)
+               VALUES (?, 'tcgcsv_archive', ?, ?, 'mapped', 'raw', ?, 1.0, ?, ?)""",
+            (product_id, external_id, key, printing, NOW, NOW),
+        )
+        conn.execute(
+            """INSERT INTO daily_bar
+                 (product_id, bar_date, agg_market, currency, n_observations,
+                  staleness_days, is_interpolated, bar_source)
+               VALUES (?, '2026-12-07', ?, 'USD', 1, 0, 0, 'derived')""",
+            (product_id, value),
+        )
+
+    card = queries.card_detail(conn, normal)
+
+    variants = {row["variant"]: row for row in card["variants"]}
+    assert set(variants) == {"normal", "reverse_holofoil"}
+    assert variants["normal"]["card_key"] == normal
+    assert variants["normal"]["observed_price"] == 0.36
+    assert variants["reverse_holofoil"]["card_key"] == reverse
+    assert variants["reverse_holofoil"]["observed_price"] == 4.63
+
+
 def test_an_unknown_card_key_returns_none(conn):
     assert queries.card_detail(conn, "pokemon:en:nope:1:normal") is None
 

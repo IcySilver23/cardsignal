@@ -400,7 +400,27 @@ export async function card(key) {
   merged.card_pop = cache.meta.card_pops?.[key] || null;
   merged.card_spec = cache.meta.card_specs?.[key] || null;
   merged.forecast = buildForecast(fc);
-  merged.owned = readHoldings().some((row) => row.card_key === key);
+  const ownedKeys = new Set(readHoldings().map((row) => row.card_key));
+  merged.owned = ownedKeys.has(key);
+  merged.variants = rows
+    .filter((row) => row.set_id === merged.set_id && row.local_id === merged.local_id)
+    .map((row) => ({
+      card_key: row.card_key,
+      name: row.name,
+      set_id: row.set_id,
+      set_name: row.set_name,
+      local_id: row.local_id,
+      printed_total: row.printed_total,
+      variant: row.variant,
+      rarity: row.rarity,
+      image_url: row.image_url,
+      observed_price: row.observed_price,
+      observed_currency: row.observed_currency,
+      observed_date: row.observed_date,
+      observed_change30: row.observed_change30,
+      observed_measure: row.observed_measure,
+      owned: ownedKeys.has(row.card_key),
+    }));
   merged.postage = postageState("PSA");
   merged.graded = merged.graded || { count: 0, sales: [], grades: [] };
   merged.quotes = merged.quotes || [];
@@ -1280,8 +1300,24 @@ export function art(card, large = false) {
   return (large ? card.image_url_large : card.image_url) || card.image_url || card.image_url_large || "";
 }
 
+const VARIANT_LABELS = {
+  normal: "Normal",
+  holofoil: "Holo",
+  reverse_holofoil: "Reverse Holo",
+  first_edition_normal: "1st Edition",
+  first_edition_holofoil: "1st Edition Holo",
+};
+
+export function variantLabel(variant) {
+  const value = String(variant || "").toLowerCase();
+  if (!value) return "";
+  if (VARIANT_LABELS[value]) return VARIANT_LABELS[value];
+  return value.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 export function setLine(card) {
-  return `${card.set_name || card.set_id} · ${card.local_id}${card.rarity ? ` · ${card.rarity}` : ""}`;
+  const variant = card.variant && card.variant !== "normal" ? ` · ${variantLabel(card.variant)}` : "";
+  return `${card.set_name || card.set_id} · ${card.local_id}${card.rarity ? ` · ${card.rarity}` : ""}${variant}`;
 }
 
 // ── observed numbers ────────────────────────────────────────────────────────
