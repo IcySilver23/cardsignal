@@ -986,7 +986,7 @@ function searchRender(rows, query) {
   const body = document.getElementById("search-results");
   if (!body) return;
   if (!rows.length) {
-    body.innerHTML = `<p class="search-hint">No card matches “${S.esc(query)}”. Try a Pokémon name, a set code, or part of a name.</p>`;
+    body.innerHTML = `<p class="search-hint">No card matches “${S.esc(query)}”. Try a Pokémon name, a set code, or a card number like “85/124”.</p>`;
     return;
   }
   // The row opens the card; the button beside it marks the card as owned without
@@ -997,7 +997,7 @@ function searchRender(rows, query) {
         <img src="${S.esc(card.image_url || "")}" alt="" loading="lazy">
         <span>
           <b>${S.esc(card.name)}</b>
-          <span>${S.esc(card.set_name || card.set_id)} · ${S.esc(card.local_id)}</span>
+          <span>${S.esc(card.set_name || card.set_id)} · ${S.esc(card.local_id)}${card.printed_total ? `/${S.esc(card.printed_total)}` : ""}</span>
           ${card.observed_price ? `<span class="search-price">${S.fmt(card.observed_price, card.observed_currency)}${card.observed_measure === "guide" ? " · guide, ungraded" : ""}</span>` : ""}
         </span>
       </a>
@@ -1009,7 +1009,7 @@ function searchInput(value) {
   const query = value.trim();
   const body = document.getElementById("search-results");
   if (query.length < 2) {
-    if (body) body.innerHTML = `<p class="search-hint">Try “Umbreon”, “151”, “Charizard ex” or a card number like “DP10”.</p>`;
+    if (body) body.innerHTML = `<p class="search-hint">Try “Umbreon”, “151”, “Charizard ex” or a card number like “85/124”.</p>`;
     return;
   }
   clearTimeout(searchTimer);

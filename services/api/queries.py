@@ -11,6 +11,7 @@ to hold the write lock the catalogue import needs.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from datetime import date, timedelta
 from statistics import median
@@ -21,12 +22,19 @@ from packages.indicators import build_series, summarise
 from services.workers import grading_postage
 
 # One definition of "matches": the page of rows and the match count must never
-# disagree about what a search found.
-MATCH = "c.name LIKE ? ESCAPE '\\'"
+# disagree about what a search found. Names, set names/codes and card numbers match,
+# including the printed form "85/124" built from card.local_id and card_set.printed_total.
+SEARCH_TEXT = (
+    "c.name || ' ' || COALESCE(s.name, '') || ' ' || c.set_id || ' ' || c.local_id || ' ' || "
+    "COALESCE(c.local_id || '/' || s.printed_total, '') || ' ' || "
+    "CASE WHEN c.local_id GLOB '[0-9]*' AND s.printed_total IS NOT NULL "
+    "THEN CAST(c.local_id AS INTEGER) || '/' || s.printed_total ELSE '' END"
+)
+MATCH = f"{SEARCH_TEXT} LIKE ? ESCAPE '\\'"
 
 SEARCH = f"""
-SELECT c.card_key, c.name, c.set_id, s.name AS set_name, c.local_id, c.variant,
-       c.rarity, c.illustrator, c.image_url, c.image_url_large,
+SELECT c.card_key, c.name, c.set_id, s.name AS set_name, c.local_id, s.printed_total,
+       c.variant, c.rarity, c.illustrator, c.image_url, c.image_url_large,
        -- Whether the card is in the owner's collection, so a search result can show it
        -- without opening the card page.
        EXISTS (SELECT 1 FROM holding h WHERE h.card_key = c.card_key) AS owned
@@ -106,20 +114,26 @@ def _like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _search_query(query: str) -> str:
+    """Normalize a search term: no spaces around the slash, no leading hash."""
+    text = re.sub(r"\s*/\s*", "/", (query or "").strip())
+    return text[1:] if text.startswith("#") else text
+
+
 def _pattern(query: str) -> str | None:
     """The LIKE pattern for a query, or None when there is nothing to search for."""
-    text = (query or "").strip()
+    text = _search_query(query)
     return f"%{_like(text)}%" if text else None
 
 
 def search_cards(
     conn: sqlite3.Connection, query: str, limit: int = 48, offset: int = 0
 ) -> list[dict[str, Any]]:
-    """One page of cards whose name contains `query`, exact match first."""
+    """One page of cards matching a name, set or card number; exact name first."""
     pattern = _pattern(query)
     if pattern is None:
         return []
-    text = query.strip()
+    text = _search_query(query)
     rows = [
         dict(row)
         for row in conn.execute(
@@ -599,7 +613,7 @@ CATALOGUE_WHERE = """
 
 CATALOGUE_SELECT = """
 SELECT c.card_key, c.name, c.set_id, s.name AS set_name, s.release_date,
-       c.local_id, c.variant, c.rarity, c.illustrator, c.supertype, c.subtypes,
+       c.local_id, s.printed_total, c.variant, c.rarity, c.illustrator, c.supertype, c.subtypes,
        c.image_url, c.image_url_large,
        cs.price   AS observed_price,
        -- card_signal is built from USD bars only. A row without one may still have an
@@ -981,7 +995,12 @@ def count_cards(conn: sqlite3.Connection, query: str) -> int:
     pattern = _pattern(query)
     if pattern is None:
         return 0
-    row = conn.execute(f"SELECT COUNT(*) FROM card c WHERE {MATCH}", (pattern,)).fetchone()
+    row = conn.execute(
+        "SELECT COUNT(*) FROM card c "
+        "LEFT JOIN card_set s ON s.set_id = c.set_id AND s.lang = c.lang "
+        f"WHERE {MATCH}",
+        (pattern,),
+    ).fetchone()
     return int(row[0]) if row else 0
 
 

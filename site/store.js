@@ -1144,12 +1144,22 @@ const foldSearch = (value) => String(value ?? "")
   .replace(/[\u0300-\u036f]/g, "")
   .toLowerCase();
 
+function numberForms(row) {
+  const local = foldSearch(row.local_id);
+  const total = row.printed_total;
+  if (!local || total === null || total === undefined || total === "") return [];
+  const plainLocal = local.replace(/^0+(?=\d)/, "");
+  return [...new Set([`${local}/${total}`, `${plainLocal}/${total}`])];
+}
+
 function searchText(row) {
   return foldSearch([
     row.name,
     row.set_name,
     row.set_id,
     row.local_id,
+    row.printed_total,
+    ...numberForms(row),
     row.card_key,
     row.variant,
     row.rarity,
@@ -1163,12 +1173,19 @@ export async function search(query, limit = 8) {
   if (!text) return { query: text, total: 0, offset: 0, returned: 0, results: [] };
   const rows = await loadCatalogue();
   const owned = new Set(readHoldings().map((row) => row.card_key));
-  const tokens = foldSearch(text).split(/\s+/).filter(Boolean);
+  const normalise = (token) => token
+    .replace(/^#/, "")
+    .replace(/^(\d+)\/(\d+)$/, (_, left, right) => `${Number(left)}/${Number(right)}`);
+  const tokens = foldSearch(text)
+    .replace(/\s*\/\s*/g, "/")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(normalise);
   if (!tokens.length) return { query: text, total: 0, offset: 0, returned: 0, results: [] };
   const phrase = tokens.join(" ");
-  // A query can name a card, a set, a set code or a card number (for example DP10).
-  // Every word must match somewhere across those fields, so "DP10 Infernape" and
-  // "black star promo infernape" both find the same promo card.
+  // A query can name a card, a set, a set code or a card number (for example DP10
+  // or 85/124). Every word must match somewhere across those fields, so
+  // "DP10 Infernape" and "black star promo infernape" both find the same promo card.
   const matches = rows.filter((row) => {
     const value = searchText(row);
     return tokens.every((token) => value.includes(token));
@@ -1179,6 +1196,7 @@ export async function search(query, limit = 8) {
     const setId = foldSearch(row.set_id);
     const setName = foldSearch(row.set_name);
     if (name === phrase || local === phrase || setId === phrase) return 0;
+    if (numberForms(row).includes(phrase)) return 0;
     if (name.startsWith(phrase)) return 1;
     if (local.startsWith(phrase) || setId.startsWith(phrase)) return 2;
     if (setName.startsWith(phrase)) return 3;
@@ -1198,6 +1216,7 @@ export async function search(query, limit = 8) {
     set_id: row.set_id,
     set_name: row.set_name,
     local_id: row.local_id,
+    printed_total: row.printed_total,
     variant: row.variant,
     rarity: row.rarity,
     illustrator: row.illustrator,

@@ -23,6 +23,7 @@ def add_card(
     local_id: str = "001",
     variant: str = "normal",
     rarity: str = "Common",
+    printed_total: int | None = None,
 ) -> str:
     conn.execute(
         """INSERT OR IGNORE INTO card_set
@@ -30,6 +31,11 @@ def add_card(
            VALUES (?, 'pokemon', 'en', ?, 'tcgdex_meta', ?)""",
         (set_id, f"Set {set_id}", NOW),
     )
+    if printed_total is not None:
+        conn.execute(
+            "UPDATE card_set SET printed_total = ? WHERE set_id = ? AND lang = 'en'",
+            (printed_total, set_id),
+        )
     key = f"pokemon:en:{set_id}:{local_id}:{variant}"
     conn.execute(
         """INSERT INTO card
@@ -72,6 +78,15 @@ def test_an_empty_query_returns_nothing(conn):
     add_card(conn, "Pineco")
 
     assert queries.search_cards(conn, "   ") == []
+
+
+def test_search_matches_a_card_number_with_its_printed_total(conn):
+    key = add_card(conn, "Rayquaza-EX", set_id="bw6", local_id="85", printed_total=124)
+    add_card(conn, "Pikachu", set_id="sv01", local_id="025", printed_total=165)
+
+    assert [row["card_key"] for row in queries.search_cards(conn, "85/124")] == [key]
+    assert queries.count_cards(conn, "85 / 124") == 1
+    assert [row["card_key"] for row in queries.search_cards(conn, "#85/124")] == [key]
 
 
 def test_card_detail_carries_its_set_and_current_prices(conn):
