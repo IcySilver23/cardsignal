@@ -1442,7 +1442,10 @@ DEFAULT_FRESH_DAYS = 30
 
 
 def grading_rank(
-    conn: sqlite3.Connection, limit: int = 120, fresh_days: int = DEFAULT_FRESH_DAYS
+    conn: sqlite3.Connection,
+    limit: int = 120,
+    fresh_days: int = DEFAULT_FRESH_DAYS,
+    max_raw: float | None = None,
 ) -> dict[str, Any]:
     """Cards ranked by expected profit at PSA, largest first.
 
@@ -1459,10 +1462,15 @@ def grading_rank(
     cards; `unranked_total` counts the rest that passed the freshness and value rules.
 
     `fresh_days` is the age limit on the raw price, counted back from the day the guide
-    value was read: 0 means no limit. The payload reports the rule that ran and how many
-    cards each rule kept or left out.
+    value was read: 0 means no limit. `max_raw` keeps only cards whose raw price is
+    strictly below that USD figure (for example 10 for "under $10"), and the ranking
+    stays highest expected profit first within that price limit. The payload reports
+    the rule that ran and how many cards each rule kept or left out.
     """
     fresh_days = max(0, int(fresh_days))
+    raw_cap = None if max_raw is None else float(max_raw)
+    if raw_cap is not None and raw_cap <= 0:
+        raw_cap = None
     if fresh_days:
         params: list[Any] = [f"-{fresh_days} days"]
         fresh = GRADING_FRESH
@@ -1476,6 +1484,10 @@ def grading_rank(
         rule_text = (
             "Rule: no age limit. A raw price of any age is compared with the guide "
             "value, so a card whose raw price is a year or two old can rank high."
+        )
+    if raw_cap is not None:
+        rule_text += (
+            f" Only cards with a raw price under ${raw_cap:,.2f} are ranked."
         )
 
     sql = _rank_sql(GRADING_RANK, suspect=GRADING_SUSPECT, fresh=fresh)
@@ -1783,6 +1795,13 @@ def grading_rank(
     )
     unranked.sort(key=lambda item: (-float(item["gap"]), str(item["name"])))
 
+    # A raw-price cap is applied after the profit order is known: filtering preserves
+    # that order, so the first row under the cap is the card with the most expected
+    # profit under it.
+    if raw_cap is not None:
+        ranked = [item for item in ranked if float(item["raw"]) < raw_cap]
+        unranked = [item for item in unranked if float(item["raw"]) < raw_cap]
+
     # Attach the full plan to the rows that are returned, so every displayed number is
     # the output of the same `grade_plan` the My cards page prints.
     returned = ranked[:limit]
@@ -1842,6 +1861,7 @@ def grading_rank(
         },
         "rule": {
             "fresh_days": fresh_days,
+            "max_raw": raw_cap,
             "compared_to": "the day the guide value was read",
             "text": rule_text,
             "eligible": eligible,

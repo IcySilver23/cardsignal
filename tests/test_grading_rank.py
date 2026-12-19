@@ -207,6 +207,37 @@ def test_the_list_is_ordered_by_expected_profit_and_carries_every_part(conn):
     assert [row["name"] for row in limited["results"]] == ["Small Gap High Rate"]
 
 
+def test_max_raw_keeps_only_cards_under_the_price_in_profit_order(conn):
+    add_ranking_inputs(conn, rate=0.5)
+    # Two cards under $10, plus a pricier card with the biggest profit overall.
+    add_card(conn, "pokemon:en:sv03.5:10:normal", "Cheap Winner", raw=4.0, local_id="10")
+    add_quote(conn, "pokemon:en:sv03.5:10:normal", 500.0)
+    add_quote(conn, "pokemon:en:sv03.5:10:normal", 60.0, company="GENERIC", grade=9.0)
+    add_card(conn, "pokemon:en:sv03.5:11:normal", "Cheap Runner", raw=2.0, local_id="11")
+    add_quote(conn, "pokemon:en:sv03.5:11:normal", 100.0)
+    add_quote(conn, "pokemon:en:sv03.5:11:normal", 10.0, company="GENERIC", grade=9.0)
+    add_card(conn, "pokemon:en:sv03.5:12:normal", "Pricey", raw=25.0, local_id="12")
+    add_quote(conn, "pokemon:en:sv03.5:12:normal", 2000.0)
+    add_quote(conn, "pokemon:en:sv03.5:12:normal", 200.0, company="GENERIC", grade=9.0)
+    add_card(conn, "pokemon:en:sv03.5:13:normal", "Exactly Ten", raw=10.0, local_id="13")
+    add_quote(conn, "pokemon:en:sv03.5:13:normal", 900.0)
+    add_quote(conn, "pokemon:en:sv03.5:13:normal", 90.0, company="GENERIC", grade=9.0)
+
+    full = queries.grading_rank(conn)
+    assert full["results"][0]["name"] == "Pricey"
+    assert full["total"] == 4
+
+    capped = queries.grading_rank(conn, max_raw=10)
+    assert [row["name"] for row in capped["results"]] == ["Cheap Winner", "Cheap Runner"]
+    assert all(row["raw"] < 10 for row in capped["results"])
+    assert capped["total"] == 2
+    assert capped["returned"] == 2
+    assert capped["rule"]["max_raw"] == 10.0
+    assert "under $10.00" in capped["rule"]["text"]
+    assert capped["rule"]["verdicts"] == {"grade": 1, "sell_raw": 1, "close_call": 0}
+    assert capped["results"][0]["plan"]["expected_profit"] == capped["results"][0]["expected_profit"]
+
+
 def test_a_card_with_no_observed_rate_is_unranked_and_says_so(conn):
     add_fee(conn)
     add_postage(conn, "to_grader", 9.50)

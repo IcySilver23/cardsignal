@@ -55,6 +55,7 @@ const cache = {
   series: new Map(),
   forecast: null,
   worth: null,
+  worthByCap: new Map(),
   buy: null,
   status: null,
   holdings: new Map(),
@@ -523,9 +524,19 @@ function applyPostageToWorth(body) {
   };
 }
 
-export async function worthGrading(days = 30, limit = 120) {
-  if (!cache.worth) cache.worth = await getJSON("grading-worth.json");
-  const raw = cache.worth[String(days)] || cache.worth["30"];
+export async function worthGrading(days = 30, limit = 120, maxRaw = null) {
+  const cap = maxRaw === null || maxRaw === undefined || maxRaw === "" ? 0 : Number(maxRaw);
+  let raw;
+  if (cap > 0) {
+    // Each price limit has its own snapshot file, loaded only when that filter is used.
+    const file = `grading-worth-raw-${cap}.json`;
+    if (!cache.worthByCap.has(file)) cache.worthByCap.set(file, await getJSON(file));
+    const bucket = cache.worthByCap.get(file);
+    raw = bucket[String(days)] || bucket["30"];
+  } else {
+    if (!cache.worth) cache.worth = await getJSON("grading-worth.json");
+    raw = cache.worth[String(days)] || cache.worth["30"];
+  }
   if (!raw) return null;
   const body = applyPostageToWorth(raw);
   if (limit >= 120) return body;

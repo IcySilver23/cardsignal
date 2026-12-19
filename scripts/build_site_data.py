@@ -36,6 +36,10 @@ DB_PATH = ROOT / "data" / "db" / "cardsignal.db"
 OUT_DIR = ROOT / "site" / "data"
 SHARDS = 128
 CHUNK = 200
+# Raw-price limits published beside the full ranking, so the public site can filter
+# the list without recomputing it. The local API accepts any max_raw figure.
+WORTH_RAW_CAPS = (5, 10, 25, 50, 100)
+WORTH_RAW_FILE = "grading-worth-raw-{cap}.json"
 
 FORECAST_COMMON = (
     "model_version",
@@ -329,11 +333,18 @@ def build_base_data(conn: sqlite3.Connection) -> None:
 
     print("exporting rankings...", flush=True)
     worth = {}
+    worth_by_cap: dict[int, dict[str, Any]] = {cap: {} for cap in WORTH_RAW_CAPS}
     for days in (7, 30, 90, 365, 0):
         t = time.time()
         worth[str(days)] = queries.grading_rank(conn, 120, days)
+        for cap in WORTH_RAW_CAPS:
+            worth_by_cap[cap][str(days)] = queries.grading_rank(
+                conn, 120, days, max_raw=cap
+            )
         print(f"  grading/worth fresh={days} in {time.time() - t:.1f}s", flush=True)
     write_json(OUT_DIR / "grading-worth.json", worth)
+    for cap, payload in worth_by_cap.items():
+        write_json(OUT_DIR / WORTH_RAW_FILE.format(cap=cap), payload)
 
     buy = {}
     for budget in (10, 25, 50, 100, 250):

@@ -27,6 +27,7 @@ TOP_FILES = (
     "movers.json",
     "forecast.json",
     "grading-worth.json",
+    *(f"grading-worth-raw-{cap}.json" for cap in (5, 10, 25, 50, 100)),
     "buy.json",
     "meta.json",
 )

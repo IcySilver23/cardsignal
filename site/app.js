@@ -3,8 +3,8 @@
 // One render path: a route resolves data through store.js, views.js returns HTML,
 // then the enhancers below attach behaviour. Nothing here writes to the database.
 
-import * as S from "./store.js?v=20261217c";
-import * as V from "./views.js?v=20261217c";
+import * as S from "./store.js?v=20261219a";
+import * as V from "./views.js?v=20261219a";
 
 const main = () => document.getElementById("main");
 
@@ -21,6 +21,7 @@ const state = {
   collectionSort: "added",
   collectionFilter: "all",
   collectionView: "table",
+  worthMaxRaw: 0,
   days: 0, // 0 = the whole archive; every range button sets its own value
 };
 
@@ -127,9 +128,9 @@ async function render() {
       // The hash carries the age rule, so the address bar, the pressed chip and the rows
       // cannot tell three stories: #/grading/7, #/grading/90, #/grading/any.
       const days = arg === "any" ? 0 : /^\d+$/.test(arg) ? Number(arg) : 30;
-      const worth = await S.worthGrading(days);
+      const worth = await S.worthGrading(days, 120, state.worthMaxRaw || null);
       remember(worth.results || []);
-      main().innerHTML = V.gradingRanking(worth, days);
+      main().innerHTML = V.gradingRanking(worth, days, state.worthMaxRaw);
     } else if (route === "collection") {
       // The hash carries the owner's own chance of a 10, when they set one: #/collection/30.
       // With no number in the hash, each card uses the observed PSA 10 rate of its set,
@@ -1134,6 +1135,13 @@ document.addEventListener("click", (event) => {
     const target = value === "0" ? "#/grading/any" : `#/grading/${value}`;
     if (location.hash === target) render();
     else location.hash = target;
+    return;
+  }
+
+  const worthRaw = event.target.closest("[data-worth-raw]");
+  if (worthRaw) {
+    state.worthMaxRaw = Number(worthRaw.dataset.worthRaw) || 0;
+    render();
     return;
   }
 

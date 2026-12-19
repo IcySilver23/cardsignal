@@ -2,7 +2,7 @@
 // routing and behaviour. Every number below is a catalogue field, an observed price,
 // or arithmetic on observed prices. Where there is no observation the page says so.
 
-import * as S from "./store.js?v=20261217c";
+import * as S from "./store.js?v=20261219a";
 
 const { esc, money, moneyIn, pct, num, compact } = S;
 
@@ -465,7 +465,16 @@ export function catalogue(data, state) {
 // the same arithmetic the My cards page prints for a card you own. A card with no
 // observed chance of a 10 is not priced on the 30% assumption: it sits in a second table
 // and says why.
-export function gradingRanking(data, days = 30) {
+const WORTH_RAW_FILTERS = [
+  [0, "Any price"],
+  [5, "Under $5"],
+  [10, "Under $10"],
+  [25, "Under $25"],
+  [50, "Under $50"],
+  [100, "Under $100"],
+];
+
+export function gradingRanking(data, days = 30, maxRaw = null) {
   const rows = data?.results || [];
   const unranked = data?.unranked || [];
   const total = Number(data?.total ?? rows.length);
@@ -494,12 +503,21 @@ export function gradingRanking(data, days = 30) {
     .map((value) => [value, value === 365 ? "1 year" : `${value} days`])
     .concat([[0, "Any age"]]);
   const VERDICT = (name) => VERDICTS[name] || VERDICTS.no_data;
+  const rawCap = Number(data?.rule?.max_raw ?? maxRaw ?? 0) || 0;
+  const pricePhrase = rawCap ? ` with a raw price under ${money(rawCap)}` : "";
+  const subLead = rawCap
+    ? `${num(total)} cards${pricePhrase} are ranked`
+    : `${num(total)} cards ranked`;
+  const unrankedNote = unrankedTotal ? ` ${num(unrankedTotal)} more wait below with no profit estimate.` : "";
+  const ruleSummary = rawCap
+    ? `<b>${esc(ruleText)}</b> ${num(total)} card${total === 1 ? "" : "s"}${pricePhrase} ${total === 1 ? "is" : "are"} ranked${unrankedTotal ? `, and ${num(unrankedTotal)} more wait below` : ""}.`
+    : `<b>${esc(ruleText)}</b> ${num(total)} of the ${num(both)} cards that have both numbers are ranked; ${num(rule.eligible ?? (total + unrankedTotal))} pass the value rules.`;
   return `
   <div class="page">
     <div class="wrap page-head">
       <p class="eyebrow">What to grade</p>
       <h1 class="page-title">Which cards are worth grading.</h1>
-      <p class="page-sub">${num(total)} cards ranked by expected profit after PSA fees, postage and the chance of a 10.${unrankedTotal ? ` ${num(unrankedTotal)} more wait below with no profit estimate.` : ""}</p>
+      <p class="page-sub">${subLead} by expected profit after PSA fees, postage and the chance of a 10.${unrankedNote}</p>
       <div class="page-meta">
         <span class="demo-note">${data?.basis && data.basis !== "guide" ? "Guide values and stored sales" : "Guide values, not sales"}</span>
         <span class="chip">${num(verdicts.grade || 0)} grade it · ${num(verdicts.close_call || 0)} close call · ${num(verdicts.sell_raw || 0)} sell raw</span>
@@ -512,12 +530,16 @@ export function gradingRanking(data, days = 30) {
           <span class="tiny" style="align-self:center;margin-right:4px">Raw price age limit</span>
           ${RULES.map(([value, label]) => `<button class="chip ${Number(days) === value ? "is-on" : ""}" data-worth-days="${value}">${label}</button>`).join("")}
         </div>
+        <div class="toolbar__group">
+          <span class="tiny" style="align-self:center;margin-right:4px">Raw card price</span>
+          ${WORTH_RAW_FILTERS.map(([value, label]) => `<button class="chip ${rawCap === value ? "is-on" : ""}" data-worth-raw="${value}" aria-pressed="${rawCap === value}">${label}</button>`).join("")}
+        </div>
       </div>
 
       <div class="panel">
         ${postageBox(postage.company || "PSA", postage.to_grader || null, "grading", postageMissing)}
         <details class="note-fold" style="margin-top:0"><summary>How the ranking works</summary><div class="note-fold__body">
-        <p class="tiny" style="margin-top:0"><b>${esc(ruleText)}</b> ${num(total)} of the ${num(both)} cards that have both numbers are ranked; ${num(rule.eligible ?? (total + unrankedTotal))} pass the value rules. ${excluded ? `${num(excluded)} card${excluded === 1 ? "" : "s"} are left out because the raw price is older than that — an old price against a current guide value would rank a card for the age of its data, not for its profit.` : "No card is left out by this rule."}</p>
+        <p class="tiny" style="margin-top:0">${ruleSummary} ${excluded ? `${num(excluded)} card${excluded === 1 ? "" : "s"} are left out because the raw price is older than that — an old price against a current guide value would rank a card for the age of its data, not for its profit.` : "No card is left out by this rule."}</p>
         ${Number(rule.excluded_other_printing || 0) ? `<p class="tiny"><b>${num(rule.excluded_other_printing)} card${Number(rule.excluded_other_printing) === 1 ? " is" : "s are"} left out because the raw price is lower than the same card's unlimited printing.</b> A 1st edition card costs more than its unlimited printing, so a lower price belongs to the other printing: Base Set Charizard's 1st edition row carries $350 while its unlimited copy carries $961. That price is still stored and still shown on the card page, and the page there says why the plan does not use it.</p>` : ""}
         ${Number(rule.excluded_suspect || 0) ? `<p class="tiny"><b>${num(rule.excluded_suspect)} card${Number(rule.excluded_suspect) === 1 ? "" : "s"} are left out because their PSA 10 guide value is more than ${num(rule.suspect_ratio || 20)}\u00d7 their own grade 9 value.</b> A gap that size is a bad value at the source, not a market: PriceCharting's page for Garchomp 97 lists a PSA 10 at $900,000 beside a grade 9 at $5,650. The value is still stored, and the card page still quotes it.</p>` : ""}
         ${Number(rule.excluded_implausible || 0) ? `<p class="tiny"><b>${num(rule.excluded_implausible)} card${Number(rule.excluded_implausible) === 1 ? " is" : "s are"} left out because the grade 9 guide value is more than ${num(rule.implausible_ratio || 100)}\u00d7 the raw price.</b> A grade 9 copy is close to the raw card in condition, so a grade 9 guide value a hundred times the raw price is a bad value at the source, not a grade premium: PriceCharting lists Rare Candy (Sun & Moon 129) at $29,281 for a grade 9 and $35,137 for a PSA 10 against a $0.29 raw price. The two grades look normal next to each other, so the rule above cannot see it. The values stay stored, and the card page still quotes them.</p>` : ""}
@@ -565,7 +587,9 @@ export function gradingRanking(data, days = 30) {
               </tbody>
             </table>
           </div>
-          <p class="tiny" style="margin-top:10px">Showing ${num(rows.length)} of ${num(total)} ranked cards, highest expected profit first. Cards missing a raw price, guide value or chance of a 10 are not ranked.</p>
+          <p class="tiny" style="margin-top:10px">Showing ${num(rows.length)} of ${num(total)} ranked cards${pricePhrase}, highest expected profit first. Cards missing a raw price, guide value or chance of a 10 are not ranked.</p>
+        ` : rawCap ? `
+          <p class="empty" style="margin-top:12px">No ranked card has a raw price under ${money(rawCap)} with this raw price age limit. Try a larger price or Any age.</p>
         ` : `
           <p class="empty" style="margin-top:12px">No card has a raw price, a PSA 10 value, a grade 9 value and a current PSA fee yet, so there is nothing to rank. Run <code>scripts/fetch_graded_quotes.py --limit 200</code> to read more grade values.</p>
         `}
@@ -574,7 +598,7 @@ export function gradingRanking(data, days = 30) {
       ${unrankedTotal ? `
         <div class="panel" style="margin-top:14px">
           <div class="panel__head"><h2 class="panel__title">Not ranked: a missing input (${num(unrankedTotal)})</h2></div>
-          <p class="tiny" style="margin-top:0">${num(unrankedTotal)} card${unrankedTotal === 1 ? "" : "s"} passed the value rules but ${unrankedTotal === 1 ? "is" : "are"} missing an input, usually a chance of a 10. ${unrankedTotal === 1 ? "It is" : "They are"} listed without a profit estimate. Open a card for the full plan.</p>
+          <p class="tiny" style="margin-top:0">${num(unrankedTotal)} card${unrankedTotal === 1 ? "" : "s"}${pricePhrase} passed the value rules but ${unrankedTotal === 1 ? "is" : "are"} missing an input, usually a chance of a 10. ${unrankedTotal === 1 ? "It is" : "They are"} listed without a profit estimate. Open a card for the full plan.</p>
           <div class="rtable-wrap">
             <table class="rtable">
               <thead><tr>

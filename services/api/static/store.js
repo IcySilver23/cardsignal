@@ -74,14 +74,17 @@ export async function series(key, days = 0) {
 // The "worth grading" list: cards with a PSA 10 guide value and a raw USD price, ranked
 // by the gap. `days` is the age limit on the raw price (0 = no limit), so each rule keeps
 // its own cached copy — switching the rule must not show the previous rule's rows.
-export async function worthGrading(days = 30, limit = 120) {
-  if (!cache.worth.has(days)) {
+export async function worthGrading(days = 30, limit = 120, maxRaw = null) {
+  const cap = maxRaw === null || maxRaw === undefined || maxRaw === "" ? 0 : Number(maxRaw);
+  const token = `${days}|${cap}`;
+  if (!cache.worth.has(token)) {
+    const capQuery = cap > 0 ? `&max_raw=${encodeURIComponent(cap)}` : "";
     cache.worth.set(
-      days,
-      await getJSON(`${API}/grading/worth?limit=${limit}&fresh_days=${days}`),
+      token,
+      await getJSON(`${API}/grading/worth?limit=${limit}&fresh_days=${days}${capQuery}`),
     );
   }
-  return cache.worth.get(days);
+  return cache.worth.get(token);
 }
 
 // The buy list: cards near the bottom of their 365-day range that still trade, under a

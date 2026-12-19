@@ -361,6 +361,7 @@ def api_grading_worth(
     conn: Conn,
     limit: Annotated[int, Query(ge=1, le=500)] = 120,
     fresh_days: Annotated[int, Query(ge=0, le=3650)] = queries.DEFAULT_FRESH_DAYS,
+    max_raw: Annotated[float | None, Query(gt=0, le=1000000)] = None,
 ) -> dict[str, Any]:
     """Cards ranked by expected profit at PSA, largest first.
 
@@ -373,8 +374,12 @@ def api_grading_worth(
     value was read; 0 means no limit. The payload reports the rule that ran, how many
     cards it left out, the verdict totals and the assumptions, and says in `note` that
     grade numbers are guide values and not sales unless a row names a sale.
+
+    `max_raw` keeps only cards with a raw USD price below that figure, still ranked by
+    expected profit, so `max_raw=10` answers "which card under $10 gives the most
+    profit".
     """
-    return queries.grading_rank(conn, limit, fresh_days)
+    return queries.grading_rank(conn, limit, fresh_days, max_raw)
 
 
 @app.get("/api/v1/buy")

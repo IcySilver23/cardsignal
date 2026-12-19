@@ -611,3 +611,12 @@ def test_a_card_without_a_price_has_no_signals(client, conn):
     body = client.get(f"/api/v1/cards/{key}").json()
 
     assert body["signals"] is None
+
+
+def test_grading_worth_route_passes_the_raw_price_cap(client):
+    response = client.get("/api/v1/grading/worth?max_raw=10")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["rule"]["max_raw"] == 10.0
+    assert "under $10.00" in body["rule"]["text"]
+    assert client.get("/api/v1/grading/worth?max_raw=0").status_code == 422
